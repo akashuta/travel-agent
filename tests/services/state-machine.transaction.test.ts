@@ -1,37 +1,24 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   InvalidTransitionError,
   transition,
   type TransitionDeps,
 } from '../../src/services/state-machine.js';
-import { createTempDb, sampleBooking, type TempDb } from '../db/helpers.js';
+import { freshTempDb as fresh, sampleBooking } from '../db/helpers.js';
 import { getBookingById, insertBooking } from '../../src/db/queries.js';
-
-const cleanups: TempDb[] = [];
-const fresh = (): TempDb => {
-  const t = createTempDb();
-  cleanups.push(t);
-  return t;
-};
-
-afterEach(() => {
-  while (cleanups.length > 0) cleanups.pop()?.cleanup();
-});
 
 describe('transition() — transaction rollback', () => {
   it('rolls back the status update when appendAudit throws', async () => {
     const { db } = fresh();
     const booking = insertBooking(db, sampleBooking({ status: 'Pending' }));
 
-    const syncCalls: string[] = [];
+    const emitSheetSync = vi.fn<(bookingId: string) => Promise<void>>().mockResolvedValue();
     const deps: TransitionDeps = {
       db,
       appendAudit: () => {
         throw new Error('audit append failed');
       },
-      emitSheetSync: async (bookingId: string) => {
-        syncCalls.push(bookingId);
-      },
+      emitSheetSync,
       now: () => new Date('2026-05-14T10:00:00.000Z'),
       logger: { error: () => undefined },
     };
@@ -48,7 +35,7 @@ describe('transition() — transaction rollback', () => {
       .get(booking.bookingId) as { c: number };
     expect(count.c).toBe(0);
 
-    expect(syncCalls).toEqual([]);
+    expect(emitSheetSync).not.toHaveBeenCalled();
   });
 
   it('does not throw InvalidTransitionError when the underlying failure is audit', async () => {

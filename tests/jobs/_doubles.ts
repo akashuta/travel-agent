@@ -1,4 +1,5 @@
 import pino from 'pino';
+import { vi } from 'vitest';
 import type { Booking, BookingStatus } from '../../src/graph/state.js';
 import type { HandlerDeps, QueriesShim, StateMachineShim } from '../../src/jobs/types.js';
 import type { Env } from '../../src/config/env.js';
@@ -98,12 +99,10 @@ type Recorder<T> = Readonly<{
 }>;
 
 const recorder = <T>(): Recorder<T> => {
-  const ref: { current: readonly T[] } = { current: [] };
+  const fn = vi.fn<(entry: T) => void>();
   return {
-    add: (entry) => {
-      ref.current = [...ref.current, entry];
-    },
-    snapshot: () => ref.current,
+    add: fn,
+    snapshot: (): readonly T[] => fn.mock.calls.map(([entry]) => entry as T),
   };
 };
 

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   BOOKING_STATUSES,
   BookingMissingError,
@@ -9,19 +9,8 @@ import {
   type BookingStatus,
   type TransitionDeps,
 } from '../../src/services/state-machine.js';
-import { createTempDb, sampleBooking, type TempDb } from '../db/helpers.js';
+import { freshTempDb as fresh, sampleBooking, type TempDb } from '../db/helpers.js';
 import { appendAuditEntry, getBookingById, insertBooking } from '../../src/db/queries.js';
-
-const cleanups: TempDb[] = [];
-const fresh = (): TempDb => {
-  const t = createTempDb();
-  cleanups.push(t);
-  return t;
-};
-
-afterEach(() => {
-  while (cleanups.length > 0) cleanups.pop()?.cleanup();
-});
 
 const ALLOWED_EDGES: ReadonlyArray<readonly [BookingStatus, BookingStatus]> = [
   ['Pending', 'PP approval pending'],
@@ -83,28 +72,28 @@ const silentLogger = (): Pick<import('pino').Logger, 'error'> => ({
   error: () => undefined,
 });
 
+type SyncMock = ReturnType<typeof vi.fn<(bookingId: string) => Promise<void>>>;
+
 const buildDeps = (db: TempDb['db']): {
   deps: TransitionDeps;
-  syncCalls: { bookingId: string }[];
+  emitSheetSync: SyncMock;
 } => {
-  const syncCalls: { bookingId: string }[] = [];
+  const emitSheetSync = vi.fn<(bookingId: string) => Promise<void>>().mockResolvedValue();
   const deps: TransitionDeps = {
     db,
     appendAudit: appendAuditEntry,
-    emitSheetSync: async (bookingId: string) => {
-      syncCalls.push({ bookingId });
-    },
+    emitSheetSync,
     now: () => new Date('2026-05-14T10:00:00.000Z'),
     logger: silentLogger(),
   };
-  return { deps, syncCalls };
+  return { deps, emitSheetSync };
 };
 
 describe('transition() happy path', () => {
   it('updates status, writes audit row, calls emitSheetSync once', async () => {
     const { db } = fresh();
     const booking = insertBooking(db, sampleBooking({ status: 'Pending' }));
-    const { deps, syncCalls } = buildDeps(db);
+    const { deps, emitSheetSync } = buildDeps(db);
 
     await transition(deps, booking.bookingId, 'Awaiting confirmation', 'employee replied yes');
 
@@ -128,7 +117,8 @@ describe('transition() happy path', () => {
     expect(details.reason).toBe('employee replied yes');
     expect(details.at).toBe('2026-05-14T10:00:00.000Z');
 
-    expect(syncCalls).toEqual([{ bookingId: booking.bookingId }]);
+    expect(emitSheetSync).toHaveBeenCalledOnce();
+    expect(emitSheetSync).toHaveBeenCalledWith(booking.bookingId);
   });
 });
 
@@ -136,7 +126,7 @@ describe('transition() invalid edge', () => {
   it('rejects, leaves status untouched, writes no audit, skips sheet-sync', async () => {
     const { db } = fresh();
     const booking = insertBooking(db, sampleBooking({ status: 'Pending' }));
-    const { deps, syncCalls } = buildDeps(db);
+    const { deps, emitSheetSync } = buildDeps(db);
 
     await expect(
       transition(deps, booking.bookingId, 'Purchased'),
@@ -150,7 +140,7 @@ describe('transition() invalid edge', () => {
       .get(booking.bookingId) as { c: number };
     expect(count.c).toBe(0);
 
-    expect(syncCalls).toEqual([]);
+    expect(emitSheetSync).not.toHaveBeenCalled();
   });
 
   it('rejects with BookingMissingError when the booking row does not exist', async () => {
@@ -171,7 +161,7 @@ describe('transition() invalid edge', () => {
   it('sheet-sync failure does NOT roll back the status change', async () => {
     const { db } = fresh();
     const booking = insertBooking(db, sampleBooking({ status: 'Pending' }));
-    const errCalls: ReadonlyArray<unknown>[] = [];
+    const errorSpy = vi.fn();
     const deps: TransitionDeps = {
       db,
       appendAudit: appendAuditEntry,
@@ -179,15 +169,17 @@ describe('transition() invalid edge', () => {
         throw new Error('sheets down');
       },
       now: () => new Date('2026-05-14T10:00:00.000Z'),
-      logger: { error: (...args: unknown[]) => errCalls.push(args) },
+      logger: { error: errorSpy as unknown as import('pino').Logger['error'] },
     };
 
     await transition(deps, booking.bookingId, 'Awaiting confirmation');
 
     const after = getBookingById(db, booking.bookingId);
     expect(after?.status).toBe('Awaiting confirmation');
-    expect(errCalls).toHaveLength(1);
-    const [firstObj] = errCalls[0] ?? [];
-    expect(firstObj).toMatchObject({ event: 'sheet-sync-failed', bookingId: booking.bookingId });
+    expect(errorSpy).toHaveBeenCalledOnce();
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ event: 'sheet-sync-failed', bookingId: booking.bookingId }),
+      expect.any(String),
+    );
   });
 });

@@ -1,21 +1,19 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import pino from 'pino';
 import { jobLogPaths, withJobLogger } from '../../src/jobs/logging.js';
 
 const captureLog = (
   fn: (logger: pino.Logger) => void,
 ): Record<string, unknown> => {
-  const chunks: string[] = [];
-  const stream = {
-    write: (chunk: string) => {
-      chunks.push(chunk);
-      return true;
-    },
-  };
-  const parent = pino({ level: 'info' }, stream as unknown as NodeJS.WritableStream);
+  const writes = vi.fn<(chunk: string) => boolean>().mockReturnValue(true);
+  const parent = pino(
+    { level: 'info' },
+    { write: writes } as unknown as NodeJS.WritableStream,
+  );
   const child = withJobLogger(parent, 'employee-reminder');
   fn(child);
-  return JSON.parse(chunks[0] ?? '{}') as Record<string, unknown>;
+  const firstChunk = writes.mock.calls[0]?.[0] ?? '{}';
+  return JSON.parse(firstChunk) as Record<string, unknown>;
 };
 
 describe('jobLogPaths', () => {

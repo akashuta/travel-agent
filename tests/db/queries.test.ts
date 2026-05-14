@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { createTempDb, sampleBooking, type TempDb } from './helpers.js';
+import { describe, expect, it } from 'vitest';
+import { freshTempDb as fresh, sampleBooking } from './helpers.js';
 import {
   appendAuditEntry,
   getBookingById,
@@ -12,17 +12,6 @@ import {
   updateBookingFields,
 } from '../../src/db/queries.js';
 import type { BookingStatus } from '../../src/db/schema.js';
-
-const cleanups: TempDb[] = [];
-const fresh = (): TempDb => {
-  const t = createTempDb();
-  cleanups.push(t);
-  return t;
-};
-
-afterEach(() => {
-  while (cleanups.length > 0) cleanups.pop()?.cleanup();
-});
 
 describe('insertBooking + getBookingById', () => {
   it('round-trips a full booking record', () => {

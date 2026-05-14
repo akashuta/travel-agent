@@ -1,6 +1,8 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { onTestFinished } from 'vitest';
 import { openDatabase, type SqliteDatabase } from '../../src/db/connection.js';
 import { runMigrations } from '../../src/db/migrate.js';
 import type { NewBooking } from '../../src/db/schema.js';
@@ -26,13 +28,21 @@ export const createTempDb = (): TempDb => {
   };
 };
 
-let bookingCounter = 0;
+/**
+ * Opens a fresh tmpdir-backed SQLite, applies migrations, registers
+ * cleanup with vitest's `onTestFinished`, and returns the handle. Each
+ * caller gets a unique DB — no shared state across tests, no `let`
+ * cleanup registry to mutate.
+ */
+export const freshTempDb = (): TempDb => {
+  const t = createTempDb();
+  onTestFinished(() => t.cleanup());
+  return t;
+};
 
 export const sampleBooking = (overrides: Partial<NewBooking> = {}): NewBooking => {
-  const next = bookingCounter + 1;
-  bookingCounter = next;
   return {
-    bookingId: `bk-${next.toString().padStart(4, '0')}`,
+    bookingId: `bk-${randomUUID().slice(0, 12)}`,
     employeeId: 'emp-1',
     status: 'Pending',
     departureCity: 'Kyiv',

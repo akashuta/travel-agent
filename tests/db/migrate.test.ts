@@ -1,25 +1,15 @@
-import { describe, expect, it, afterEach } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openDatabase, type SqliteDatabase } from '../../src/db/connection.js';
 import { runMigrations, setupCheckpointer } from '../../src/db/migrate.js';
 
-type Cleanup = () => void;
-const cleanups: Cleanup[] = [];
-
-afterEach(() => {
-  while (cleanups.length > 0) {
-    const fn = cleanups.pop();
-    if (fn) fn();
-  }
-});
-
 const newFileDb = (): { db: SqliteDatabase; path: string } => {
   const dir = mkdtempSync(join(tmpdir(), 'tba26-mig-'));
   const path = join(dir, 'test.db');
   const db = openDatabase(path);
-  cleanups.push(() => {
+  onTestFinished(() => {
     db.close();
     rmSync(dir, { recursive: true, force: true });
   });
