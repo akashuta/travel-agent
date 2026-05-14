@@ -17,10 +17,10 @@ const newFileDb = (): { db: SqliteDatabase; path: string } => {
 };
 
 describe('runMigrations', () => {
-  it('creates schema_migrations and applies 0001_init', () => {
+  it('creates schema_migrations and applies all migrations', () => {
     const { db } = newFileDb();
     const result = runMigrations(db);
-    expect(result.applied).toEqual(['0001_init']);
+    expect(result.applied).toEqual(['0001_init', '0002_llm_parse_attempts']);
     expect(result.alreadyApplied).toEqual([]);
     const row = db
       .prepare('SELECT version FROM schema_migrations WHERE version = ?')
@@ -54,7 +54,7 @@ describe('runMigrations', () => {
     runMigrations(db);
     const second = runMigrations(db);
     expect(second.applied).toEqual([]);
-    expect(second.alreadyApplied).toEqual(['0001_init']);
+    expect(second.alreadyApplied).toEqual(['0001_init', '0002_llm_parse_attempts']);
   });
 
   it('enables WAL mode on a file-backed DB', () => {

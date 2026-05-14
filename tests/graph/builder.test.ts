@@ -30,4 +30,61 @@ describe('buildGraph', () => {
     const compiled = buildGraph({ agents });
     expect(Object.keys(compiled.nodes)).toContain('orchestrator');
   });
+
+  it('registers confirmation.sendInitialDM and confirmation.awaitReply nodes', () => {
+    const agents = buildAgentNodes(silentLogger());
+    const compiled = buildGraph({ agents });
+    expect(Object.keys(compiled.nodes)).toContain('confirmation.sendInitialDM');
+    expect(Object.keys(compiled.nodes)).toContain('confirmation.awaitReply');
+  });
+
+  it('dispatches Awaiting confirmation status to confirmation.sendInitialDM', async () => {
+    const sendInitialDM = vi.fn<(s: BookingState) => Promise<Partial<BookingState>>>(
+      async () => ({ currentAgent: 'confirmation.awaitReply' }),
+    );
+    const base = buildAgentNodes(silentLogger());
+    const orchestratorHandle: (s: BookingState) => Promise<Partial<BookingState>> = async (s) => ({
+      booking: s.booking,
+      currentAgent: 'confirmation.sendInitialDM',
+    });
+    const agents = {
+      ...base,
+      orchestrator: { handle: orchestratorHandle },
+      confirmation: { ...base.confirmation, sendInitialDM },
+    };
+    const compiled = buildGraph({ agents });
+    const initial: BookingState = {
+      booking: {
+        bookingId: 'bk_1',
+        employeeId: 'emp_1',
+        status: 'Awaiting confirmation',
+        departureCity: 'Kyiv',
+        returnCity: null,
+        departureAirports: ['KBP'],
+        returnAirports: [],
+        destination: 'Tel Aviv',
+        dates: { from: '2026-06-01' },
+        baggageOutbound: 'carry-on',
+        baggageReturn: 'none',
+        passportCountry: 'UA',
+        travelingWithPlus1: false,
+        ppApproved: 'yes',
+        selfPurchase: false,
+      },
+      flightOptions: [],
+      selectedOption: null,
+      visaStatus: null,
+      escalationReason: null,
+      receiptData: null,
+      recommendation: null,
+      presentationSentAt: null,
+      reConfirmCycleCount: 0,
+      messages: [],
+      currentAgent: 'orchestrator',
+      retryCount: 0,
+      lastUpdated: '1970-01-01T00:00:00.000Z',
+    };
+    await compiled.invoke(initial);
+    expect(sendInitialDM).toHaveBeenCalledTimes(1);
+  });
 });

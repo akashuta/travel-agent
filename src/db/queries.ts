@@ -171,3 +171,11 @@ export const healthCheck = (db: SqliteDatabase): true => {
   db.prepare('SELECT 1').get();
   return true;
 };
+
+export {
+  countParseAttempts,
+  findParseAttemptByHash,
+  recordParseAttempt,
+  type ParseAttemptAgent,
+  type ParseAttemptRow,
+} from './parse-attempts.js';
