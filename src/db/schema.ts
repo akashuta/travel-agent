@@ -1,12 +1,12 @@
 import type {
   BaggageType,
   Booking as BookingStateRecord,
-  BookingStatus,
   FlightDates,
   FlightOption,
   ReceiptData,
   VisaCheckResult,
 } from '../graph/state.js';
+import type { BookingStatus } from '../services/state-machine.js';
 
 export type { BaggageType, BookingStatus, FlightDates, FlightOption, ReceiptData, VisaCheckResult };
 

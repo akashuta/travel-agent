@@ -1,22 +1,8 @@
 import { Annotation, messagesStateReducer } from '@langchain/langgraph';
 import type { BaseMessage } from '@langchain/core/messages';
+import type { BookingStatus } from '../services/state-machine.js';
 
-export type BookingStatus =
-  | 'Pending'
-  | 'PP approval pending'
-  | 'Awaiting confirmation'
-  | 'Searching'
-  | '+1 — manual handling'
-  | 'Price flag — awaiting coordinator'
-  | 'Visa escalation'
-  | 'Awaiting employee'
-  | 'Self-purchase — awaiting receipt'
-  | 'Self-purchased — awaiting reimbursement'
-  | 'Awaiting purchase'
-  | 'Declined by employee'
-  | 'Purchased'
-  | 'Cancelled'
-  | 'Escalated';
+export type { BookingStatus };
 
 export type BaggageType = 'carry-on' | 'checked' | 'none';
 

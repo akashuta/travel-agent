@@ -2,7 +2,7 @@ import type { Queue } from 'bullmq';
 import type pino from 'pino';
 import type { Env } from '../config/env.js';
 import type { AgentNodes } from '../agents/index.js';
-import type { BookingStatus } from '../graph/state.js';
+import type { BookingStatus } from '../services/state-machine.js';
 import type { SqliteDatabase } from '../db/connection.js';
 import type { AuditEntry, AuditLogRow, Booking } from '../db/schema.js';
 import type { QueueName } from './queue-names.js';

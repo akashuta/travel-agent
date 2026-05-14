@@ -9,10 +9,11 @@ import { buildSlackApp } from './slack/app.js';
 import { DEFAULT_PORT } from './config/constants.js';
 import type { BootHandles } from './lifecycle/boot-handles.js';
 import { startScheduler } from './jobs/scheduler.js';
-import { noopStateMachine, type QueriesShim } from './jobs/types.js';
-import { getDatabase } from './db/connection.js';
+import { type QueriesShim, type StateMachineShim } from './jobs/types.js';
+import { getDatabase, type SqliteDatabase } from './db/connection.js';
 import { runMigrations, setupCheckpointer } from './db/migrate.js';
 import * as realQueries from './db/queries.js';
+import * as realStateMachine from './services/state-machine.js';
 import { registerShutdown, type ShutdownStep } from './lifecycle/shutdown.js';
 
 const SHUTDOWN_HARD_KILL_MS = 25_000;
@@ -41,6 +42,25 @@ const queriesAdapter: QueriesShim = Object.freeze({
   appendAuditEntry: realQueries.appendAuditEntry,
   healthCheck: realQueries.healthCheck,
 });
+
+const sheetSyncNoop = async (_bookingId: string): Promise<void> => undefined;
+
+const buildStateMachineAdapter = (db: SqliteDatabase): StateMachineShim =>
+  Object.freeze({
+    transition: async (bookingId, _from, to) => {
+      await realStateMachine.transition(
+        {
+          db,
+          appendAudit: realQueries.appendAuditEntry,
+          emitSheetSync: sheetSyncNoop,
+          now: () => new Date(),
+        },
+        bookingId,
+        to,
+      );
+    },
+    canTransition: realStateMachine.canTransition,
+  });
 
 export const boot = async (): Promise<BootHandles> => {
   const env = loadEnv();
@@ -77,7 +97,7 @@ export const boot = async (): Promise<BootHandles> => {
         env,
         db,
         queries: queriesAdapter,
-        stateMachine: noopStateMachine,
+        stateMachine: buildStateMachineAdapter(db),
         agents,
         logger,
       })
