@@ -36,6 +36,10 @@ export const LOG_REDACT_PATHS: readonly string[] = [
   'request.headers.authorization',
   'request.headers.cookie',
   'body.password',
+  '*.to',
+  '*.recipient',
+  '*.recipientEmail',
+  '*.email',
 ];
 
 export const HEALTH_ROUTE_PATH = '/health';
