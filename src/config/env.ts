@@ -26,6 +26,16 @@ const portFromString = z
   .transform((v) => Number.parseInt(v, 10))
   .pipe(z.number().int().positive().max(65535));
 
+const positiveIntFromString = (defaultValue: number) =>
+  z
+    .string()
+    .regex(/^\d+$/)
+    .default(String(defaultValue))
+    .transform((v) => Number.parseInt(v, 10))
+    .pipe(z.number().int().positive());
+
+const HOUR_MS = 60 * 60 * 1000;
+
 const base = z.object({
   ANTHROPIC_API_KEY: z.string().min(1),
   LANGSMITH_API_KEY: z.string().min(1),
@@ -47,6 +57,14 @@ const base = z.object({
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
   WORKERS_ENABLED: boolFromString(true),
   SKIP_SLACK: boolFromString(false),
+  SHEET_SYNC_INTERVAL_MS: positiveIntFromString(60_000),
+  EMPLOYEE_REMINDER_DELAY_MS: positiveIntFromString(24 * HOUR_MS),
+  EMPLOYEE_ESCALATION_DELAY_MS: positiveIntFromString(24 * HOUR_MS),
+  COORDINATOR_TIMEOUT_DELAY_MS: positiveIntFromString(48 * HOUR_MS),
+  RECEIPT_REMINDER_DELAY_MS: positiveIntFromString(48 * HOUR_MS),
+  RECEIPT_ESCALATION_DELAY_MS: positiveIntFromString(48 * HOUR_MS),
+  JOB_BACKOFF_BASE_MS: positiveIntFromString(60_000),
+  JOB_MAX_ATTEMPTS: positiveIntFromString(3),
 });
 
 const envSchema = base.superRefine((value, ctx) => {

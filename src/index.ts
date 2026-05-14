@@ -8,8 +8,18 @@ import { buildServer } from './server.js';
 import { buildSlackApp } from './slack/app.js';
 import { DEFAULT_PORT } from './config/constants.js';
 import type { BootHandles } from './lifecycle/boot-handles.js';
+import { startScheduler } from './jobs/scheduler.js';
+import { noopStateMachine, type DbHandle, type QueriesShim } from './jobs/types.js';
 
 const PACKAGE_VERSION = '0.0.0';
+
+const placeholderDb: DbHandle = Object.freeze({ close: () => undefined });
+
+const placeholderQueries: QueriesShim = Object.freeze({
+  getBookingById: () => null,
+  appendAuditEntry: () => undefined,
+  healthCheck: () => ({ ok: true }),
+});
 
 export const boot = async (): Promise<BootHandles> => {
   const env = loadEnv();
@@ -36,7 +46,18 @@ export const boot = async (): Promise<BootHandles> => {
     logger.warn({ event: 'slack-skipped' }, 'SKIP_SLACK=true — slack not started');
   }
 
-  return Object.freeze({ fastify, slack, scheduler: null, db: null });
+  const scheduler = env.WORKERS_ENABLED
+    ? await startScheduler({
+        env,
+        db: placeholderDb,
+        queries: placeholderQueries,
+        stateMachine: noopStateMachine,
+        agents,
+        logger,
+      })
+    : null;
+
+  return Object.freeze({ fastify, slack, scheduler, db: null });
 };
 
 const isMain = import.meta.url === `file://${process.argv[1]}`;
