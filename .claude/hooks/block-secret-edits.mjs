@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 const input = JSON.parse(readFileSync(0, 'utf8'));
 const path = input?.tool_input?.file_path ?? '';
 
-const envTemplate = /\.env\.(example|sample|template)$/;
+const envTemplate = /(^|\/)\.env\.(example|sample|template)$/;
 const secretPatterns = [
   /(^|\/)\.env$/,
   /(^|\/)\.env\.[A-Za-z0-9_-]+$/,

@@ -34,6 +34,7 @@ assert_exit "blocks data/agent.sqlite-wal" 2 "$(run '{"tool_input":{"file_path":
 assert_exit "blocks credentials/key.json" 2 "$(run '{"tool_input":{"file_path":"credentials/key.json"}}')"
 assert_exit "blocks tls/server.pem"     2 "$(run '{"tool_input":{"file_path":"tls/server.pem"}}')"
 assert_exit "blocks signing.key"        2 "$(run '{"tool_input":{"file_path":"signing.key"}}')"
+assert_exit "blocks prefixed.env.example" 2 "$(run '{"tool_input":{"file_path":"path/.env.prefixed"}}')"
 
 # allowed: env templates, regular source
 assert_exit "allows .env.example"       0 "$(run '{"tool_input":{"file_path":".env.example"}}')"
