@@ -111,7 +111,15 @@ const buildAgents = (record: (entry: AgentCall) => void): AgentNodes => {
       escalateOnTimeout: noopAgent,
     },
     visa: { check: noopAgent, escalateIfRequired: noopAgent },
-    purchase: { confirm: noopAgent, markPurchased: noopAgent },
+    purchase: {
+      notifyCoordinator: noopAgent,
+      detectPurchased: noopAgent,
+      requestReceipt: noopAgent,
+      parseReceipt: noopAgent,
+      markReimbursed: noopAgent,
+      receiptReminderTick: noopAgent,
+      escalateOnReceiptTimeout: noopAgent,
+    },
     plus1Handler: { manualHandoff: noopAgent },
   } satisfies AgentNodes;
 };

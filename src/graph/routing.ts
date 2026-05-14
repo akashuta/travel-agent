@@ -13,10 +13,10 @@ export type OrchestratorNode =
   | 'escalation.toCoordinator'
   | 'escalation.nudgeCoordinator'
   | 'visa.escalateIfRequired'
-  | 'purchase.confirm'
-  | 'purchase.markPurchased'
   | 'purchase.notifyCoordinator'
   | 'purchase.requestReceipt'
+  | 'purchase.awaitReceipt'
+  | 'purchase.awaitReimbursement'
   | 'receipt.reminder'
   | 'terminal';
 
@@ -29,9 +29,9 @@ export const ORCHESTRATOR_ROUTING: Readonly<Record<BookingStatus, OrchestratorNo
   'Price flag — awaiting coordinator': 'escalation.nudgeCoordinator',
   'Visa escalation': 'visa.escalateIfRequired',
   'Awaiting employee': 'presentation.awaitReply',
-  'Self-purchase — awaiting receipt': 'receipt.reminder',
-  'Self-purchased — awaiting reimbursement': 'escalation.toCoordinator',
-  'Awaiting purchase': 'purchase.confirm',
+  'Self-purchase — awaiting receipt': 'purchase.requestReceipt',
+  'Self-purchased — awaiting reimbursement': 'purchase.awaitReimbursement',
+  'Awaiting purchase': 'purchase.notifyCoordinator',
   'Declined by employee': 'terminal',
   Purchased: 'terminal',
   Cancelled: 'terminal',
@@ -68,10 +68,10 @@ export const AGENT_TARGETS: ReadonlySet<OrchestratorNode> = new Set<Orchestrator
   'escalation.toCoordinator',
   'escalation.nudgeCoordinator',
   'visa.escalateIfRequired',
-  'purchase.confirm',
-  'purchase.markPurchased',
   'purchase.notifyCoordinator',
   'purchase.requestReceipt',
+  'purchase.awaitReceipt',
+  'purchase.awaitReimbursement',
   'receipt.reminder',
   'terminal',
 ]);

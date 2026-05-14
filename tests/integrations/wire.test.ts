@@ -1,5 +1,21 @@
 import { describe, expect, it, vi } from 'vitest';
 import pino from 'pino';
+
+const { receiptCreate } = vi.hoisted(() => ({ receiptCreate: vi.fn() }));
+
+vi.mock('../../src/integrations/llm.js', async () => {
+  const actual = await vi.importActual<typeof import('../../src/integrations/llm.js')>(
+    '../../src/integrations/llm.js',
+  );
+  return {
+    ...actual,
+    buildReceiptLlmClient: () =>
+      ({ messages: { create: receiptCreate } }) as unknown as ReturnType<
+        typeof actual.buildReceiptLlmClient
+      >,
+  };
+});
+
 import type { Logger } from '../../src/utils/logger.js';
 import type { SlackApp } from '../../src/integrations/slack.js';
 import type { SlackBlock } from '../../src/integrations/slack-blocks.js';
@@ -8,9 +24,13 @@ import type { SheetsClient } from '../../src/integrations/sheets.js';
 import type { GmailClient } from '../../src/integrations/gmail.js';
 import type { VisaChecker } from '../../src/integrations/sherpa.js';
 import type { LlmClients } from '../../src/integrations/llm.js';
+import type { Env } from '../../src/config/env.js';
 import type { Queues } from '../../src/jobs/types.js';
 import { QUEUE, ALL_MAIN_QUEUES } from '../../src/jobs/queue-names.js';
 import { buildPorts, type BuildPortsDeps } from '../../src/integrations/wire.js';
+
+const fakeEnv = (): Env =>
+  ({ ANTHROPIC_API_KEY: 'sk-test' }) as unknown as Env;
 
 const silent = (): Logger =>
   pino({ level: 'silent' }, { write: () => true } as unknown as NodeJS.WritableStream);
@@ -51,6 +71,7 @@ const buildDeps = (overrides: Partial<BuildPortsDeps> = {}): BuildPortsDeps => {
     sherpa: { checkVisa: vi.fn() } as unknown as VisaChecker,
     queues: fullQueues as unknown as Queues,
     llm: {} as unknown as LlmClients,
+    env: fakeEnv(),
     logger,
     ...overrides,
   };
@@ -141,11 +162,31 @@ describe('buildPorts', () => {
     expect(miss.remove).not.toHaveBeenCalled();
   });
 
-  it('llm.extractReceipt still throws "not implemented"', async () => {
+  it('llm.extractReceipt delegates to buildExtractReceipt (mocked receipt client)', async () => {
+    receiptCreate.mockResolvedValueOnce({
+      content: [
+        {
+          type: 'tool_use',
+          name: 'receipt_data',
+          input: {
+            amountUsd: 320.45,
+            currency: 'USD',
+            vendor: 'Iberia',
+            capturedAt: '2026-06-01T12:00:00.000Z',
+          },
+        },
+      ],
+    });
     const ports = buildPorts(buildDeps());
     await expect(
-      ports.llm.extractReceipt({ kind: 'text', text: 'r' }),
-    ).rejects.toThrow(/extractReceipt/);
+      ports.llm.extractReceipt({ kind: 'text', text: 'TOTAL USD 320.45' }),
+    ).resolves.toEqual({
+      amountUsd: 320.45,
+      currency: 'USD',
+      vendor: 'Iberia',
+      capturedAt: '2026-06-01T12:00:00.000Z',
+    });
+    expect(receiptCreate).toHaveBeenCalledTimes(1);
   });
 
   it('llm.parseOptionChoice delegates to buildParseOptionChoice (real Anthropic call)', async () => {

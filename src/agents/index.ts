@@ -4,7 +4,6 @@ import * as employeeOutreach from './employee-outreach.js';
 import * as escalation from './escalation.js';
 import * as receipt from './receipt.js';
 import * as visa from './visa.js';
-import * as purchase from './purchase.js';
 import * as plus1Handler from './plus1-handler.js';
 import { orchestrator, type OrchestratorDeps } from './orchestrator.js';
 import {
@@ -29,6 +28,12 @@ import {
   type PresentationDeps,
   type PresentationReply,
 } from './presentation/index.js';
+import {
+  buildPurchaseAgent,
+  type PurchaseAgent,
+  type PurchaseDeps,
+  type ParseReceiptInput,
+} from './purchase/index.js';
 
 export type AgentStep<S> = (state: S) => Promise<Partial<S>>;
 
@@ -56,10 +61,7 @@ export type AgentNodes = {
     check: AgentStep<BookingState>;
     escalateIfRequired: AgentStep<BookingState>;
   };
-  readonly purchase: {
-    confirm: AgentStep<BookingState>;
-    markPurchased: AgentStep<BookingState>;
-  };
+  readonly purchase: PurchaseAgent;
   readonly plus1Handler: { manualHandoff: AgentStep<BookingState> };
 };
 
@@ -95,12 +97,23 @@ const noopPresentation: PresentationAgent = Object.freeze({
   escalateOnTimeout: async () => ({}),
 });
 
+const noopPurchase: PurchaseAgent = Object.freeze({
+  notifyCoordinator: async () => ({}),
+  detectPurchased: async () => ({}),
+  requestReceipt: async () => ({}),
+  parseReceipt: async (_state: BookingState, _input: ParseReceiptInput) => ({}),
+  markReimbursed: async () => ({}),
+  receiptReminderTick: async () => ({}),
+  escalateOnReceiptTimeout: async () => ({}),
+});
+
 export type BuildAgentsDeps = Readonly<{
   orchestrator?: OrchestratorDeps;
   confirmation?: ConfirmationDeps;
   search?: SearchDeps;
   compliance?: ComplianceDeps;
   presentation?: PresentationDeps;
+  purchase?: PurchaseDeps;
 }>;
 
 export const buildAgentNodes = (
@@ -132,9 +145,6 @@ export const buildAgentNodes = (
     check: bind(logger, visa.check),
     escalateIfRequired: bind(logger, visa.escalateIfRequired),
   },
-  purchase: {
-    confirm: bind(logger, purchase.confirm),
-    markPurchased: bind(logger, purchase.markPurchased),
-  },
+  purchase: deps?.purchase ? buildPurchaseAgent(deps.purchase) : noopPurchase,
   plus1Handler: { manualHandoff: bind(logger, plus1Handler.manualHandoff) },
 });

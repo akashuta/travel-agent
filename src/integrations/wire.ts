@@ -17,9 +17,12 @@ import type { SheetsClient } from './sheets.js';
 import type { GmailClient } from './gmail.js';
 import type { VisaChecker } from './sherpa.js';
 import type { LlmClients } from './llm.js';
+import { buildReceiptLlmClient } from './llm.js';
+import type { Env } from '../config/env.js';
 import type { Queues } from '../jobs/types.js';
 import { ALL_MAIN_QUEUES, type MainQueueName } from '../jobs/queue-names.js';
 import {
+  buildExtractReceipt,
   buildParseConfirmationIntent,
   buildGenerateRecommendation,
   buildParseOptionChoice,
@@ -39,6 +42,7 @@ export type BuildPortsDeps = Readonly<{
   sherpa: VisaChecker;
   queues: Queues;
   llm: LlmClients;
+  env: Env;
   logger: Logger;
 }>;
 
@@ -112,15 +116,12 @@ export const buildJobsPort = (queues: Queues): JobsPort => {
   return Object.freeze(port);
 };
 
-const llmNotImplemented = (method: string): never => {
-  throw new Error(`LLM ${method} not implemented in PR 1`);
-};
-
-export const buildLlmPort = (clients: LlmClients): LlmPort => {
+export const buildLlmPort = (clients: LlmClients, env: Env): LlmPort => {
+  const receiptClient = buildReceiptLlmClient(env);
   const port: LlmPort = {
     parseConfirmationIntent: buildParseConfirmationIntent(clients.anthropic),
     parseOptionChoice: buildParseOptionChoice(clients.anthropic),
-    extractReceipt: async () => llmNotImplemented('extractReceipt'),
+    extractReceipt: buildExtractReceipt(receiptClient),
     generateRecommendation: buildGenerateRecommendation(clients.anthropic),
   };
   return Object.freeze(port);
@@ -134,7 +135,7 @@ export const buildPorts = (deps: BuildPortsDeps): Ports => {
     gmail: buildGmailPort(deps.gmail),
     sherpa: buildSherpaPort(deps.sherpa),
     jobs: buildJobsPort(deps.queues),
-    llm: buildLlmPort(deps.llm),
+    llm: buildLlmPort(deps.llm, deps.env),
   };
   return Object.freeze(ports);
 };
