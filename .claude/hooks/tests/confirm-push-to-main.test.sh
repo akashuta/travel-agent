@@ -31,6 +31,11 @@ assert_exit "blocks 'git push --force origin feature'"            2 "$(run '{"to
 assert_exit "blocks 'git push --force-with-lease origin feature'" 2 "$(run '{"tool_input":{"command":"git push --force-with-lease origin feature/x"}}')"
 assert_exit "blocks 'git push -f origin feature'"                 2 "$(run '{"tool_input":{"command":"git push -f origin feature/x"}}')"
 
+# blocked: bare or under-specified push (could implicitly push current branch, which may be main)
+assert_exit "blocks bare 'git push'"               2 "$(run '{"tool_input":{"command":"git push"}}')"
+assert_exit "blocks 'git push origin' (no branch)" 2 "$(run '{"tool_input":{"command":"git push origin"}}')"
+assert_exit "blocks 'git push --tags'"             2 "$(run '{"tool_input":{"command":"git push --tags"}}')"
+
 # allowed: push to feature branches without force
 assert_exit "allows 'git push origin feature/x'"  0 "$(run '{"tool_input":{"command":"git push origin feature/x"}}')"
 assert_exit "allows 'git push origin develop'"    0 "$(run '{"tool_input":{"command":"git push origin develop"}}')"
