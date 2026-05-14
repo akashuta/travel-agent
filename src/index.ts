@@ -13,6 +13,26 @@ import { noopStateMachine, type QueriesShim } from './jobs/types.js';
 import { getDatabase } from './db/connection.js';
 import { runMigrations, setupCheckpointer } from './db/migrate.js';
 import * as realQueries from './db/queries.js';
+import { registerShutdown, type ShutdownStep } from './lifecycle/shutdown.js';
+
+const SHUTDOWN_HARD_KILL_MS = 25_000;
+
+const buildShutdownSteps = (handles: BootHandles): readonly ShutdownStep[] => [
+  { name: 'fastify', run: async () => { await handles.fastify.close(); } },
+  { name: 'slack', run: async () => { await handles.slack.stop(); } },
+  {
+    name: 'scheduler',
+    run: async () => {
+      if (handles.scheduler) await handles.scheduler.close();
+    },
+  },
+  {
+    name: 'db',
+    run: async () => {
+      if (handles.db) handles.db.close();
+    },
+  },
+];
 
 const PACKAGE_VERSION = '0.0.0';
 
@@ -68,8 +88,18 @@ export const boot = async (): Promise<BootHandles> => {
 
 const isMain = import.meta.url === `file://${process.argv[1]}`;
 if (isMain) {
-  boot().catch((err: unknown) => {
-    process.stderr.write(`boot failed: ${err instanceof Error ? err.message : String(err)}\n`);
-    process.exitCode = 1;
-  });
+  const env = loadEnv();
+  const mainLogger = createLogger(env);
+  boot()
+    .then((handles) => {
+      registerShutdown({
+        steps: buildShutdownSteps(handles),
+        hardKillMs: SHUTDOWN_HARD_KILL_MS,
+        logger: mainLogger,
+      });
+    })
+    .catch((err: unknown) => {
+      process.stderr.write(`boot failed: ${err instanceof Error ? err.message : String(err)}\n`);
+      process.exitCode = 1;
+    });
 }
