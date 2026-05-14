@@ -16,9 +16,12 @@ export const buildGraph = (deps: GraphDeps) => {
   const { agents, checkpointer } = deps;
   const builder = new StateGraph(BookingStateAnnotation)
     .addNode('orchestrator', agents.orchestrator.handle)
+    .addNode('confirmation.sendInitialDM', agents.confirmation.sendInitialDM)
+    .addNode('confirmation.awaitReply', passthrough)
     .addNode('employeeOutreach.initialDM', agents.employeeOutreach.initialDM)
     .addNode('employeeOutreach.reminder', agents.employeeOutreach.reminder)
     .addNode('search.searchFlights', agents.search.searchFlights)
+    .addNode('search.search', passthrough)
     .addNode('plus1Handler.manualHandoff', agents.plus1Handler.manualHandoff)
     .addNode('escalation.toCoordinator', agents.escalation.toCoordinator)
     .addNode('escalation.nudgeCoordinator', agents.escalation.nudgeCoordinator)

@@ -1,9 +1,12 @@
 import type { BookingState, BookingStatus } from './state.js';
 
 export type OrchestratorNode =
+  | 'confirmation.sendInitialDM'
+  | 'confirmation.awaitReply'
   | 'employeeOutreach.initialDM'
   | 'employeeOutreach.reminder'
   | 'search.searchFlights'
+  | 'search.search'
   | 'plus1Handler.manualHandoff'
   | 'escalation.toCoordinator'
   | 'escalation.nudgeCoordinator'
@@ -16,7 +19,7 @@ export type OrchestratorNode =
 export const ORCHESTRATOR_ROUTING: Readonly<Record<BookingStatus, OrchestratorNode>> = {
   Pending: 'employeeOutreach.initialDM',
   'PP approval pending': 'escalation.toCoordinator',
-  'Awaiting confirmation': 'employeeOutreach.reminder',
+  'Awaiting confirmation': 'confirmation.sendInitialDM',
   Searching: 'search.searchFlights',
   '+1 — manual handling': 'plus1Handler.manualHandoff',
   'Price flag — awaiting coordinator': 'escalation.nudgeCoordinator',

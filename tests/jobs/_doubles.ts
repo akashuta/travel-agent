@@ -73,6 +73,12 @@ const buildAgents = (record: (entry: AgentCall) => void): AgentNodes => {
   };
   return {
     orchestrator: { handle: noopAgent },
+    confirmation: {
+      sendInitialDM: noopAgent,
+      handleReply: noopAgent,
+      reminderTick: noopAgent,
+      escalateOnTimeout: noopAgent,
+    },
     employeeOutreach: {
       initialDM: noopAgent,
       reminder: named('employee.reminder'),

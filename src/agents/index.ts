@@ -8,11 +8,18 @@ import * as visa from './visa.js';
 import * as purchase from './purchase.js';
 import * as plus1Handler from './plus1-handler.js';
 import { orchestrator, type OrchestratorDeps } from './orchestrator.js';
+import {
+  buildConfirmationAgent,
+  type ConfirmationAgent,
+  type ConfirmationDeps,
+  type ConfirmationReply,
+} from './confirmation/index.js';
 
 export type AgentStep<S> = (state: S) => Promise<Partial<S>>;
 
 export type AgentNodes = {
   readonly orchestrator: { handle: AgentStep<BookingState> };
+  readonly confirmation: ConfirmationAgent;
   readonly employeeOutreach: {
     initialDM: AgentStep<BookingState>;
     reminder: AgentStep<BookingState>;
@@ -47,13 +54,26 @@ const bind = (logger: Logger, factory: LoggerStep): AgentStep<BookingState> => f
 
 const noopOrchestrator: AgentStep<BookingState> = async () => ({});
 
+const noopConfirmation: ConfirmationAgent = Object.freeze({
+  sendInitialDM: async () => ({}),
+  handleReply: async (_state: BookingState, _reply: ConfirmationReply) => ({}),
+  reminderTick: async () => ({}),
+  escalateOnTimeout: async () => ({}),
+});
+
+export type BuildAgentsDeps = Readonly<{
+  orchestrator?: OrchestratorDeps;
+  confirmation?: ConfirmationDeps;
+}>;
+
 export const buildAgentNodes = (
   logger: Logger,
-  orchestratorDeps?: OrchestratorDeps,
+  deps?: BuildAgentsDeps,
 ): AgentNodes => ({
   orchestrator: {
-    handle: orchestratorDeps ? orchestrator(orchestratorDeps) : noopOrchestrator,
+    handle: deps?.orchestrator ? orchestrator(deps.orchestrator) : noopOrchestrator,
   },
+  confirmation: deps?.confirmation ? buildConfirmationAgent(deps.confirmation) : noopConfirmation,
   employeeOutreach: {
     initialDM: bind(logger, employeeOutreach.initialDM),
     reminder: bind(logger, employeeOutreach.reminder),

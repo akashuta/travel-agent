@@ -19,6 +19,7 @@ import type { VisaChecker } from './sherpa.js';
 import type { LlmClients } from './llm.js';
 import type { Queues } from '../jobs/types.js';
 import { ALL_MAIN_QUEUES, type MainQueueName } from '../jobs/queue-names.js';
+import { buildParseConfirmationIntent } from './llm/intents.js';
 
 export type SlackWireDeps = Readonly<{
   app: SlackApp;
@@ -111,9 +112,9 @@ const llmNotImplemented = (method: string): never => {
   throw new Error(`LLM ${method} not implemented in PR 1`);
 };
 
-export const buildLlmPort = (_clients: LlmClients): LlmPort => {
+export const buildLlmPort = (clients: LlmClients): LlmPort => {
   const port: LlmPort = {
-    parseConfirmationIntent: async () => llmNotImplemented('parseConfirmationIntent'),
+    parseConfirmationIntent: buildParseConfirmationIntent(clients.anthropic),
     parseOptionChoice: async () => llmNotImplemented('parseOptionChoice'),
     extractReceipt: async () => llmNotImplemented('extractReceipt'),
     generateRecommendation: async () => llmNotImplemented('generateRecommendation'),
