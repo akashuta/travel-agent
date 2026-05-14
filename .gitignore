@@ -35,3 +35,9 @@ coverage/
 tmp/
 .tmp/
 .cache/
+
+# tool indexes
+.gitnexus/
+
+# claude harness session state
+.claude/worktrees/
