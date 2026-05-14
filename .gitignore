@@ -35,3 +35,6 @@ coverage/
 tmp/
 .tmp/
 .cache/
+
+# tool indexes
+.gitnexus/
