@@ -114,8 +114,18 @@ export const buildHarness = (booking: Booking | null): FakeHarness => {
 
   const queries: QueriesShim = {
     getBookingById: () => booking,
-    appendAuditEntry: () => undefined,
-    healthCheck: () => ({ ok: true }),
+    appendAuditEntry: (_db, entry) => ({
+      id: 1,
+      booking_id: entry.bookingId,
+      employee_id: entry.employeeId,
+      employee_name: entry.employeeName,
+      step: entry.step,
+      action: entry.action,
+      details: entry.details === null ? null : JSON.stringify(entry.details),
+      actor: entry.actor,
+      timestamp: '2026-05-14T00:00:00.000Z',
+    }),
+    healthCheck: () => true,
   };
 
   const stateMachine: StateMachineShim = {

@@ -9,16 +9,17 @@ import { buildSlackApp } from './slack/app.js';
 import { DEFAULT_PORT } from './config/constants.js';
 import type { BootHandles } from './lifecycle/boot-handles.js';
 import { startScheduler } from './jobs/scheduler.js';
-import { noopStateMachine, type DbHandle, type QueriesShim } from './jobs/types.js';
+import { noopStateMachine, type QueriesShim } from './jobs/types.js';
+import { getDatabase } from './db/connection.js';
+import { runMigrations, setupCheckpointer } from './db/migrate.js';
+import * as realQueries from './db/queries.js';
 
 const PACKAGE_VERSION = '0.0.0';
 
-const placeholderDb: DbHandle = Object.freeze({ close: () => undefined });
-
-const placeholderQueries: QueriesShim = Object.freeze({
-  getBookingById: () => null,
-  appendAuditEntry: () => undefined,
-  healthCheck: () => ({ ok: true }),
+const queriesAdapter: QueriesShim = Object.freeze({
+  getBookingById: realQueries.getBookingById,
+  appendAuditEntry: realQueries.appendAuditEntry,
+  healthCheck: realQueries.healthCheck,
 });
 
 export const boot = async (): Promise<BootHandles> => {
@@ -26,6 +27,11 @@ export const boot = async (): Promise<BootHandles> => {
   applyLangSmithEnv(env);
   const logger = createLogger(env);
   logger.info({ event: 'boot-start', node_env: env.NODE_ENV }, 'travel-agent booting');
+
+  const db = getDatabase(env.DB_PATH);
+  runMigrations(db);
+  await setupCheckpointer(db);
+  logger.info({ event: 'db-ready', path: env.DB_PATH }, 'sqlite migrations applied');
 
   const llm = buildLlmClients(env);
   logger.info({ event: 'llm-ready', model: llm.chatAnthropic.model }, 'llm clients constructed');
@@ -49,15 +55,15 @@ export const boot = async (): Promise<BootHandles> => {
   const scheduler = env.WORKERS_ENABLED
     ? await startScheduler({
         env,
-        db: placeholderDb,
-        queries: placeholderQueries,
+        db,
+        queries: queriesAdapter,
         stateMachine: noopStateMachine,
         agents,
         logger,
       })
     : null;
 
-  return Object.freeze({ fastify, slack, scheduler, db: null });
+  return Object.freeze({ fastify, slack, scheduler, db });
 };
 
 const isMain = import.meta.url === `file://${process.argv[1]}`;
