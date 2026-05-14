@@ -1,0 +1,37 @@
+# deps
+node_modules/
+
+# build
+dist/
+*.tsbuildinfo
+
+# env / secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# data
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+data/
+backups/
+
+# logs / coverage
+*.log
+coverage/
+.nyc_output/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# tmp
+tmp/
+.tmp/
+.cache/
