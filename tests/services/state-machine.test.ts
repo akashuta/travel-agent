@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   BOOKING_STATUSES,
+  BookingMissingError,
   InvalidTransitionError,
   TRANSITIONS,
   canTransition,
@@ -152,18 +153,18 @@ describe('transition() invalid edge', () => {
     expect(syncCalls).toEqual([]);
   });
 
-  it('rejects with from=null when booking is missing', async () => {
+  it('rejects with BookingMissingError when the booking row does not exist', async () => {
     const { db } = fresh();
     const { deps } = buildDeps(db);
     try {
       await transition(deps, 'nope', 'Awaiting confirmation');
       throw new Error('should have thrown');
     } catch (err) {
-      expect(err).toBeInstanceOf(InvalidTransitionError);
-      const ite = err as InvalidTransitionError;
-      expect(ite.from).toBeNull();
-      expect(ite.to).toBe('Awaiting confirmation');
-      expect(ite.bookingId).toBe('nope');
+      expect(err).toBeInstanceOf(BookingMissingError);
+      expect(err).not.toBeInstanceOf(InvalidTransitionError);
+      const e = err as BookingMissingError;
+      expect(e.bookingId).toBe('nope');
+      expect(e.attemptedTo).toBe('Awaiting confirmation');
     }
   });
 
