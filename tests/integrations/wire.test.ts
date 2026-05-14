@@ -1,0 +1,153 @@
+import { describe, expect, it, vi } from 'vitest';
+import pino from 'pino';
+import type { Logger } from '../../src/utils/logger.js';
+import type { SlackApp } from '../../src/integrations/slack.js';
+import type { SlackBlock } from '../../src/integrations/slack-blocks.js';
+import type { DuffelClient } from '../../src/integrations/duffel.js';
+import type { SheetsClient } from '../../src/integrations/sheets.js';
+import type { GmailClient } from '../../src/integrations/gmail.js';
+import type { VisaChecker } from '../../src/integrations/sherpa.js';
+import type { LlmClients } from '../../src/integrations/llm.js';
+import type { Queues } from '../../src/jobs/types.js';
+import { QUEUE, ALL_MAIN_QUEUES } from '../../src/jobs/queue-names.js';
+import { buildPorts, type BuildPortsDeps } from '../../src/integrations/wire.js';
+
+const silent = (): Logger =>
+  pino({ level: 'silent' }, { write: () => true } as unknown as NodeJS.WritableStream);
+
+const buildSlackApp = (): { app: SlackApp; open: ReturnType<typeof vi.fn>; post: ReturnType<typeof vi.fn> } => {
+  const open = vi.fn(async (p: { users: string }) => ({ channel: { id: `D${p.users}` } }));
+  const post = vi.fn(async () => ({ ts: 't1' }));
+  const app = {
+    client: { conversations: { open }, chat: { postMessage: post } },
+  } as unknown as SlackApp;
+  return { app, open, post };
+};
+
+const buildFakeJob = (id: string): { id: string; remove: ReturnType<typeof vi.fn> } =>
+  ({ id, remove: vi.fn(async () => undefined) });
+
+const buildQueueStub = (jobs: readonly { id: string; remove: ReturnType<typeof vi.fn> }[]) => ({
+  add: vi.fn(async () => undefined),
+  getJobs: vi.fn(async () => jobs),
+});
+
+const buildDeps = (overrides: Partial<BuildPortsDeps> = {}): BuildPortsDeps => {
+  const logger = silent();
+  const { app } = buildSlackApp();
+  const queues = Object.fromEntries(
+    ALL_MAIN_QUEUES.map((name) => [name, buildQueueStub([])]),
+  );
+  const fullQueues = { ...queues, [QUEUE.deadLetter]: buildQueueStub([]) };
+  return {
+    slack: { app, logger, coordinatorChannelId: 'C-COORD' },
+    duffel: { searchFlights: vi.fn() } as unknown as DuffelClient,
+    sheets: {
+      updateRow: vi.fn(async () => undefined),
+      clearTrigger: vi.fn(async () => undefined),
+      appendAuditLog: vi.fn(async () => undefined),
+    } as unknown as SheetsClient,
+    gmail: { sendConfirmation: vi.fn() } as unknown as GmailClient,
+    sherpa: { checkVisa: vi.fn() } as unknown as VisaChecker,
+    queues: fullQueues as unknown as Queues,
+    llm: {} as unknown as LlmClients,
+    logger,
+    ...overrides,
+  };
+};
+
+describe('buildPorts', () => {
+  it('returns an object with all 7 ports populated', () => {
+    const ports = buildPorts(buildDeps());
+    expect(Object.keys(ports).sort()).toEqual(
+      ['duffel', 'gmail', 'jobs', 'llm', 'sheets', 'sherpa', 'slack'],
+    );
+  });
+
+  it('sendEmployeeDm opens a DM then posts blocks in order', async () => {
+    const { app, open, post } = buildSlackApp();
+    const deps = buildDeps({
+      slack: { app, logger: silent(), coordinatorChannelId: 'C-COORD' },
+    });
+    const ports = buildPorts(deps);
+    const blocks: readonly SlackBlock[] = [{ type: 'section' }];
+    await ports.slack.sendEmployeeDm('U123', blocks, 'fallback');
+    expect(open).toHaveBeenCalledWith({ users: 'U123' });
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(post.mock.calls[0]?.[0]).toMatchObject({
+      channel: 'DU123',
+      text: 'fallback',
+      blocks,
+    });
+    expect(open.mock.invocationCallOrder[0]).toBeLessThan(post.mock.invocationCallOrder[0] ?? 0);
+  });
+
+  it('sendCoordinatorDm posts to the configured coordinator channel without openDm', async () => {
+    const { app, open, post } = buildSlackApp();
+    const deps = buildDeps({
+      slack: { app, logger: silent(), coordinatorChannelId: 'C-COORD' },
+    });
+    const ports = buildPorts(deps);
+    await ports.slack.sendCoordinatorDm([{ type: 'section' }], 'hi');
+    expect(open).not.toHaveBeenCalled();
+    expect(post.mock.calls[0]?.[0]).toMatchObject({ channel: 'C-COORD', text: 'hi' });
+  });
+
+  it('sheets.clearTrigger forwards to the underlying SheetsClient', async () => {
+    const clearTrigger = vi.fn(async () => undefined);
+    const sheets = {
+      updateRow: vi.fn(),
+      clearTrigger,
+      appendAuditLog: vi.fn(),
+    } as unknown as SheetsClient;
+    const ports = buildPorts(buildDeps({ sheets }));
+    await ports.sheets.clearTrigger(42);
+    expect(clearTrigger).toHaveBeenCalledWith(42);
+  });
+
+  it('jobs.schedule calls Queue.add with the jobId + delay', async () => {
+    const target = buildQueueStub([]);
+    const queues = Object.fromEntries(
+      ALL_MAIN_QUEUES.map((name) => [name, buildQueueStub([])]),
+    );
+    const fullQueues = { ...queues, [QUEUE.employeeReminder]: target, [QUEUE.deadLetter]: buildQueueStub([]) };
+    const ports = buildPorts(buildDeps({ queues: fullQueues as unknown as Queues }));
+    await ports.jobs.schedule(QUEUE.employeeReminder, 'job-1', 1500, {
+      bookingId: 'b1',
+      enqueuedAt: 1,
+    });
+    expect(target.add).toHaveBeenCalledWith(
+      QUEUE.employeeReminder,
+      { bookingId: 'b1', enqueuedAt: 1 },
+      { jobId: 'job-1', delay: 1500 },
+    );
+  });
+
+  it('jobs.cancelByPrefix removes only jobs whose jobId starts with the prefix', async () => {
+    const match = buildFakeJob('confirm:b123:tick');
+    const miss = buildFakeJob('other:b999');
+    const target = buildQueueStub([match, miss]);
+    const queues = Object.fromEntries(
+      ALL_MAIN_QUEUES.map((name) => [name, buildQueueStub([])]),
+    );
+    const fullQueues = { ...queues, [QUEUE.coordinatorTimeout]: target, [QUEUE.deadLetter]: buildQueueStub([]) };
+    const ports = buildPorts(buildDeps({ queues: fullQueues as unknown as Queues }));
+    await ports.jobs.cancelByPrefix('confirm:b123');
+    ALL_MAIN_QUEUES.forEach((name) => {
+      const queue = fullQueues[name] as ReturnType<typeof buildQueueStub>;
+      expect(queue.getJobs).toHaveBeenCalledWith(['delayed', 'waiting', 'active']);
+    });
+    expect(match.remove).toHaveBeenCalledTimes(1);
+    expect(miss.remove).not.toHaveBeenCalled();
+  });
+
+  it('every llm.* method throws a "not implemented in PR 1" error', async () => {
+    const ports = buildPorts(buildDeps());
+    await expect(ports.llm.parseConfirmationIntent('hi')).rejects.toThrow(/parseConfirmationIntent/);
+    await expect(ports.llm.parseOptionChoice('hi', [])).rejects.toThrow(/parseOptionChoice/);
+    await expect(
+      ports.llm.extractReceipt({ kind: 'text', text: 'r' }),
+    ).rejects.toThrow(/extractReceipt/);
+    await expect(ports.llm.generateRecommendation([])).rejects.toThrow(/generateRecommendation/);
+  });
+});

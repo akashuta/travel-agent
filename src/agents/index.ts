@@ -7,10 +7,12 @@ import * as search from './search.js';
 import * as visa from './visa.js';
 import * as purchase from './purchase.js';
 import * as plus1Handler from './plus1-handler.js';
+import { orchestrator, type OrchestratorDeps } from './orchestrator.js';
 
 export type AgentStep<S> = (state: S) => Promise<Partial<S>>;
 
 export type AgentNodes = {
+  readonly orchestrator: { handle: AgentStep<BookingState> };
   readonly employeeOutreach: {
     initialDM: AgentStep<BookingState>;
     reminder: AgentStep<BookingState>;
@@ -43,7 +45,15 @@ export type AgentNodes = {
 type LoggerStep = (logger: Logger) => (state: BookingState) => Promise<Partial<BookingState>>;
 const bind = (logger: Logger, factory: LoggerStep): AgentStep<BookingState> => factory(logger);
 
-export const buildAgentNodes = (logger: Logger): AgentNodes => ({
+const noopOrchestrator: AgentStep<BookingState> = async () => ({});
+
+export const buildAgentNodes = (
+  logger: Logger,
+  orchestratorDeps?: OrchestratorDeps,
+): AgentNodes => ({
+  orchestrator: {
+    handle: orchestratorDeps ? orchestrator(orchestratorDeps) : noopOrchestrator,
+  },
   employeeOutreach: {
     initialDM: bind(logger, employeeOutreach.initialDM),
     reminder: bind(logger, employeeOutreach.reminder),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { route, ORCHESTRATOR_ROUTING } from '../../src/graph/orchestrator.js';
+import { route, ORCHESTRATOR_ROUTING } from '../../src/graph/routing.js';
 import type { Booking, BookingState, BookingStatus } from '../../src/graph/state.js';
 
 const stubBooking = (status: BookingStatus): Booking => ({

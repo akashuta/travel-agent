@@ -20,10 +20,17 @@ import {
   readBudgetRows as makeReadBudgetRows,
 } from './sheets-budget.js';
 
+export type SheetsBookingLocator = Readonly<{
+  rowNumber: number;
+  trigger: string;
+}>;
+
 export type SheetsClient = Readonly<{
   readAllRows: () => Promise<readonly BookingRow[]>;
   updateRow: (rowNumber: number, fields: AgentWritableFields) => Promise<void>;
+  clearTrigger: (rowNumber: number) => Promise<void>;
   appendAuditLog: (entry: AuditSheetEntry) => Promise<void>;
+  findRowByEmployeeId: (employeeId: string) => Promise<SheetsBookingLocator | null>;
   readConfig: () => Promise<TripConfig>;
   appendBudgetRow: (row: BudgetSummaryRow) => Promise<void>;
   readBudgetRows: () => Promise<readonly BudgetSummaryRow[]>;
@@ -96,6 +103,25 @@ const updateRow =
     });
   };
 
+export const clearTrigger =
+  (deps: SheetsDeps) =>
+  async (rowNumber: number): Promise<void> => {
+    await deps.api.spreadsheets.values.update({
+      spreadsheetId: deps.spreadsheetId,
+      range: cellRange(SHEETS_TABS.bookings, 'trigger', rowNumber),
+      valueInputOption: 'RAW',
+      requestBody: { values: [['']] },
+    });
+  };
+
+const findRowByEmployeeId =
+  (deps: SheetsDeps) =>
+  async (employeeId: string): Promise<SheetsBookingLocator | null> => {
+    const rows = await readAllRows(deps)();
+    const hit = rows.find((r) => r.employeeId === employeeId);
+    return hit ? Object.freeze({ rowNumber: hit.rowNumber, trigger: hit.trigger }) : null;
+  };
+
 const appendAuditLog =
   (deps: SheetsDeps) =>
   async (entry: AuditSheetEntry): Promise<void> => {
@@ -152,7 +178,9 @@ export const buildSheetsClient = (
   return Object.freeze({
     readAllRows: readAllRows(deps),
     updateRow: updateRow(deps),
+    clearTrigger: clearTrigger(deps),
     appendAuditLog: appendAuditLog(deps),
+    findRowByEmployeeId: findRowByEmployeeId(deps),
     readConfig: readConfig(deps),
     appendBudgetRow: makeAppendBudgetRow(deps),
     readBudgetRows: makeReadBudgetRows(deps),

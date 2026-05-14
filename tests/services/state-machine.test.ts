@@ -32,6 +32,7 @@ const ALLOWED_EDGES: ReadonlyArray<readonly [BookingStatus, BookingStatus]> = [
   ['Price flag — awaiting coordinator', 'Escalated'],
   ['Visa escalation', 'Awaiting employee'],
   ['Visa escalation', 'Cancelled'],
+  ['Visa escalation', 'Escalated'],
   ['Awaiting employee', 'Awaiting purchase'],
   ['Awaiting employee', 'Self-purchase — awaiting receipt'],
   ['Awaiting employee', 'Declined by employee'],
@@ -65,6 +66,10 @@ describe('canTransition matrix', () => {
     BOOKING_STATUSES.map((to) => [from, to] as const),
   ))('(%s -> %s)', (from, to) => {
     expect(canTransition(from, to)).toBe(isAllowed(from, to));
+  });
+
+  it('allows Visa escalation -> Escalated for the 48h coordinator timeout (TBA-10)', () => {
+    expect(canTransition('Visa escalation', 'Escalated')).toBe(true);
   });
 });
 
