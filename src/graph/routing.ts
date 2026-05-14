@@ -5,7 +5,6 @@ export type OrchestratorNode =
   | 'confirmation.awaitReply'
   | 'employeeOutreach.initialDM'
   | 'employeeOutreach.reminder'
-  | 'search.searchFlights'
   | 'search.search'
   | 'plus1Handler.manualHandoff'
   | 'escalation.toCoordinator'
@@ -20,7 +19,7 @@ export const ORCHESTRATOR_ROUTING: Readonly<Record<BookingStatus, OrchestratorNo
   Pending: 'employeeOutreach.initialDM',
   'PP approval pending': 'escalation.toCoordinator',
   'Awaiting confirmation': 'confirmation.sendInitialDM',
-  Searching: 'search.searchFlights',
+  Searching: 'search.search',
   '+1 — manual handling': 'plus1Handler.manualHandoff',
   'Price flag — awaiting coordinator': 'escalation.nudgeCoordinator',
   'Visa escalation': 'visa.escalateIfRequired',

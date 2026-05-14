@@ -141,13 +141,21 @@ describe('buildPorts', () => {
     expect(miss.remove).not.toHaveBeenCalled();
   });
 
-  it('llm.parseOptionChoice, extractReceipt, generateRecommendation still throw "not implemented"', async () => {
+  it('llm.parseOptionChoice and extractReceipt still throw "not implemented"', async () => {
     const ports = buildPorts(buildDeps());
     await expect(ports.llm.parseOptionChoice('hi', [])).rejects.toThrow(/parseOptionChoice/);
     await expect(
       ports.llm.extractReceipt({ kind: 'text', text: 'r' }),
     ).rejects.toThrow(/extractReceipt/);
-    await expect(ports.llm.generateRecommendation([])).rejects.toThrow(/generateRecommendation/);
+  });
+
+  it('llm.generateRecommendation short-circuits to "" when summaries are empty', async () => {
+    const create = vi.fn();
+    const anthropic = { messages: { create } } as unknown as LlmClients['anthropic'];
+    const llmClients = { anthropic, chatAnthropic: {} } as unknown as LlmClients;
+    const ports = buildPorts(buildDeps({ llm: llmClients }));
+    await expect(ports.llm.generateRecommendation([])).resolves.toBe('');
+    expect(create).not.toHaveBeenCalled();
   });
 
   it('llm.parseConfirmationIntent delegates to buildParseConfirmationIntent (real Anthropic call)', async () => {

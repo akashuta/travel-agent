@@ -179,3 +179,13 @@ export {
   type ParseAttemptAgent,
   type ParseAttemptRow,
 } from './parse-attempts.js';
+
+export {
+  getLatestSearch,
+  getSummariesForSearch,
+  insertSearch,
+  insertSummaries,
+  type FlightSearchRow,
+  type FlightSearchSource,
+  type FlightSummaryRow,
+} from './flight-search.js';

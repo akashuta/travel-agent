@@ -12,7 +12,7 @@ export const makeOfferRefreshHandler = (deps: HandlerDeps): Processor<JobData> =
       );
       return;
     }
-    await deps.agents.search.searchFlights({ booking } as unknown as BookingState);
+    await deps.agents.search.search({ booking } as unknown as BookingState);
     deps.logger.info(
       { event: 'offer-refresh.stub', bookingId: booking.bookingId },
       'offer-refresh stub — would re-search via Duffel',
