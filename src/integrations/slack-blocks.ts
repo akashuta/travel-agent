@@ -1,0 +1,120 @@
+import { sanitizeText } from '../utils/sanitize.js';
+
+export const SLACK_ACTIONS = Object.freeze({
+  confirmBooking: 'booking:confirm',
+  changeDetails: 'booking:change_details',
+  notAttending: 'booking:not_attending',
+  pickOption: (idx: number) => `flight:option_${idx + 1}`,
+  selfPurchase: 'flight:self_purchase',
+  noneOfThese: 'flight:none',
+});
+
+export type ConfirmationContext = Readonly<{
+  bookingId: string;
+  destination: string;
+  departureCity: string;
+  departureAirportPref: string | null;
+  returnCity: string | null;
+  dates: Readonly<{ from: string; to?: string; return?: string }>;
+  baggageOutbound: string;
+  baggageReturn: string;
+  travelingWithPlus1: boolean;
+}>;
+
+export type FlightOptionBlock = Readonly<{
+  index: number;
+  carrier: string;
+  route: string;
+  durationLabel: string;
+  priceLabel: string;
+  stopsLabel: string;
+  baggageLabel: string;
+  visaNote: string | null;
+  operatingCarrierNote: string | null;
+}>;
+
+type SlackBlock = Readonly<Record<string, unknown>>;
+
+const section = (text: string): SlackBlock => ({
+  type: 'section',
+  text: { type: 'mrkdwn', text: sanitizeText(text, 3000) },
+});
+
+const divider = (): SlackBlock => ({ type: 'divider' });
+
+const actionsRow = (
+  buttons: ReadonlyArray<{ text: string; actionId: string; value?: string; style?: 'primary' | 'danger' }>,
+): SlackBlock => ({
+  type: 'actions',
+  elements: buttons.map((b) => ({
+    type: 'button',
+    text: { type: 'plain_text', text: sanitizeText(b.text, 75) },
+    action_id: b.actionId,
+    ...(b.value === undefined ? {} : { value: sanitizeText(b.value, 2000) }),
+    ...(b.style === undefined ? {} : { style: b.style }),
+  })),
+});
+
+const datesLine = (dates: ConfirmationContext['dates']): string => {
+  const from = dates.from;
+  const to = dates.to ? `–${dates.to}` : '';
+  const ret = dates.return ? `\n• Return: ${dates.return}` : '';
+  return `• Outbound: ${from}${to}${ret}`;
+};
+
+export const buildConfirmationBlocks = (
+  ctx: ConfirmationContext,
+): readonly SlackBlock[] => {
+  const airport = ctx.departureAirportPref ? ` (${ctx.departureAirportPref})` : '';
+  const ret = ctx.returnCity ? `\n• Return to: *${ctx.returnCity}*` : '';
+  const plus1 = ctx.travelingWithPlus1 ? '\n• +1: *Yes*' : '';
+  return [
+    section(`*Trip confirmation* for booking \`${ctx.bookingId}\``),
+    section(
+      `• From: *${ctx.departureCity}*${airport}\n• To: *${ctx.destination}*${ret}\n${datesLine(ctx.dates)}\n• Baggage outbound: ${ctx.baggageOutbound}\n• Baggage return: ${ctx.baggageReturn}${plus1}`,
+    ),
+    section('_If your preferred airport differs from the default, let us know._'),
+    actionsRow([
+      { text: '✅ Confirm', actionId: SLACK_ACTIONS.confirmBooking, value: ctx.bookingId, style: 'primary' },
+      { text: '✏️ Change details', actionId: SLACK_ACTIONS.changeDetails, value: ctx.bookingId },
+      { text: '❌ Not attending', actionId: SLACK_ACTIONS.notAttending, value: ctx.bookingId, style: 'danger' },
+    ]),
+  ];
+};
+
+const optionSection = (opt: FlightOptionBlock): readonly SlackBlock[] => {
+  const visa = opt.visaNote ? `\n• Visa: ${opt.visaNote}` : '';
+  const op = opt.operatingCarrierNote ? `\n• Operated by: ${opt.operatingCarrierNote}` : '';
+  const body = `*Option ${opt.index + 1}* — *${opt.carrier}*\n• Route: ${opt.route}\n• Stops: ${opt.stopsLabel}\n• Duration: ${opt.durationLabel}\n• Price: *${opt.priceLabel}*\n• Baggage: ${opt.baggageLabel}${visa}${op}`;
+  return [section(body)];
+};
+
+export const buildOptionsBlocks = (
+  bookingId: string,
+  recommendation: string,
+  options: readonly FlightOptionBlock[],
+): readonly SlackBlock[] => {
+  const intro = section(`*Flight options* for booking \`${bookingId}\`\n\n${recommendation}`);
+  const optionBlocks = options.flatMap((opt) => [divider(), ...optionSection(opt)]);
+  const buttons = options.map((opt) => ({
+    text: `Option ${opt.index + 1}`,
+    actionId: SLACK_ACTIONS.pickOption(opt.index),
+    value: bookingId,
+  }));
+  const trailingButtons = [
+    ...buttons,
+    { text: "I'll book myself", actionId: SLACK_ACTIONS.selfPurchase, value: bookingId },
+    { text: 'None of these', actionId: SLACK_ACTIONS.noneOfThese, value: bookingId, style: 'danger' as const },
+  ];
+  return [intro, ...optionBlocks, divider(), actionsRow(trailingButtons)];
+};
+
+export const buildEscalationBlocks = (
+  bookingId: string,
+  reason: string,
+  context: string,
+): readonly SlackBlock[] => [
+  section(`*Coordinator action needed* — booking \`${bookingId}\`\n*Reason:* ${reason}\n\n${context}`),
+];
+
+export type { SlackBlock };

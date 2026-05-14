@@ -1,0 +1,162 @@
+import { google, type sheets_v4 } from 'googleapis';
+import type { Env, ServiceAccountJson } from '../config/env.js';
+import {
+  AGENT_WRITABLE_COLUMNS,
+  BOOKINGS_FIRST_DATA_ROW,
+  SHEETS_TABS,
+  cellRange,
+  decodeBookingRow,
+  fullRange,
+  type AgentWritableFields,
+  type AuditSheetEntry,
+  type BookingColumn,
+  type BookingRow,
+  type BudgetSummaryRow,
+  type TripConfig,
+} from './sheets-schema.js';
+import {
+  appendBudgetRow as makeAppendBudgetRow,
+  guardFormula,
+  readBudgetRows as makeReadBudgetRows,
+} from './sheets-budget.js';
+
+export type SheetsClient = Readonly<{
+  readAllRows: () => Promise<readonly BookingRow[]>;
+  updateRow: (rowNumber: number, fields: AgentWritableFields) => Promise<void>;
+  appendAuditLog: (entry: AuditSheetEntry) => Promise<void>;
+  readConfig: () => Promise<TripConfig>;
+  appendBudgetRow: (row: BudgetSummaryRow) => Promise<void>;
+  readBudgetRows: () => Promise<readonly BudgetSummaryRow[]>;
+}>;
+
+export type SheetsApi = sheets_v4.Sheets;
+
+const SHEETS_SCOPES = ['https://www.googleapis.com/auth/spreadsheets'] as const;
+
+const CONFIG_KEYS = Object.freeze({
+  coordinatorPrompt: 'coordinator_prompt',
+  budgetCapUsd: 'budget_cap_usd',
+  candidateDestinations: 'candidate_destinations',
+});
+
+const buildAuth = (creds: ServiceAccountJson): InstanceType<typeof google.auth.JWT> =>
+  new google.auth.JWT({
+    email: creds.client_email,
+    key: creds.private_key,
+    scopes: [...SHEETS_SCOPES],
+  });
+
+export const buildSheetsApi = (env: Pick<Env, 'GOOGLE_SERVICE_ACCOUNT_JSON'>): SheetsApi =>
+  google.sheets({ version: 'v4', auth: buildAuth(env.GOOGLE_SERVICE_ACCOUNT_JSON) });
+
+type SheetsDeps = Readonly<{
+  api: SheetsApi;
+  spreadsheetId: string;
+}>;
+
+type WritablePair = readonly [BookingColumn, string];
+
+const assertWritable = (fields: AgentWritableFields): readonly WritablePair[] => {
+  const entries = Object.entries(fields) as readonly [BookingColumn, string | undefined][];
+  const cleaned: readonly WritablePair[] = entries.flatMap(([col, value]) =>
+    value === undefined ? [] : [[col, value] satisfies WritablePair],
+  );
+  const offending = cleaned.filter(([col]) => !AGENT_WRITABLE_COLUMNS.has(col));
+  if (offending.length > 0) {
+    const names = offending.map(([col]) => col).join(', ');
+    throw new Error(`Refusing to write non-writable columns: ${names}`);
+  }
+  return cleaned;
+};
+
+const readAllRows = (deps: SheetsDeps) => async (): Promise<readonly BookingRow[]> => {
+  const res = await deps.api.spreadsheets.values.get({
+    spreadsheetId: deps.spreadsheetId,
+    range: fullRange(SHEETS_TABS.bookings),
+    majorDimension: 'ROWS',
+  });
+  const rows = (res.data.values ?? []) as readonly (readonly string[])[];
+  return rows
+    .map((row, idx) => decodeBookingRow(BOOKINGS_FIRST_DATA_ROW + idx, row))
+    .filter((row) => row.employeeId.length > 0);
+};
+
+const updateRow =
+  (deps: SheetsDeps) =>
+  async (rowNumber: number, fields: AgentWritableFields): Promise<void> => {
+    const writable = assertWritable(fields);
+    if (writable.length === 0) return;
+    const data = writable.map(([col, value]) => ({
+      range: cellRange(SHEETS_TABS.bookings, col, rowNumber),
+      values: [[value]],
+    }));
+    await deps.api.spreadsheets.values.batchUpdate({
+      spreadsheetId: deps.spreadsheetId,
+      requestBody: { valueInputOption: 'RAW', data },
+    });
+  };
+
+const appendAuditLog =
+  (deps: SheetsDeps) =>
+  async (entry: AuditSheetEntry): Promise<void> => {
+    const row = [
+      entry.timestamp,
+      guardFormula(entry.employeeId),
+      guardFormula(entry.employeeName),
+      guardFormula(entry.step),
+      guardFormula(entry.action),
+      guardFormula(entry.details),
+      entry.actor,
+    ];
+    await deps.api.spreadsheets.values.append({
+      spreadsheetId: deps.spreadsheetId,
+      range: `${SHEETS_TABS.auditLog}!A:G`,
+      valueInputOption: 'RAW',
+      insertDataOption: 'INSERT_ROWS',
+      requestBody: { values: [row] },
+    });
+  };
+
+
+const parseConfigRows = (rows: readonly (readonly string[])[]): TripConfig => {
+  const map = rows.reduce<Map<string, string>>((acc, [k, v]) => {
+    if (!k) return acc;
+    return new Map([...acc, [k.trim().toLowerCase(), (v ?? '').trim()]]);
+  }, new Map());
+  const cap = Number.parseFloat(map.get(CONFIG_KEYS.budgetCapUsd) ?? '');
+  const destsRaw = map.get(CONFIG_KEYS.candidateDestinations) ?? '';
+  return Object.freeze({
+    coordinatorPrompt: map.get(CONFIG_KEYS.coordinatorPrompt) ?? '',
+    budgetCapUsd: Number.isFinite(cap) ? cap : 0,
+    candidateDestinations: destsRaw
+      .split(',')
+      .map((d) => d.trim())
+      .filter((d) => d.length > 0),
+  });
+};
+
+const readConfig = (deps: SheetsDeps) => async (): Promise<TripConfig> => {
+  const res = await deps.api.spreadsheets.values.get({
+    spreadsheetId: deps.spreadsheetId,
+    range: `${SHEETS_TABS.config}!A2:B`,
+    majorDimension: 'ROWS',
+  });
+  return parseConfigRows((res.data.values ?? []) as readonly (readonly string[])[]);
+};
+
+export const buildSheetsClient = (
+  api: SheetsApi,
+  spreadsheetId: string,
+): SheetsClient => {
+  const deps: SheetsDeps = Object.freeze({ api, spreadsheetId });
+  return Object.freeze({
+    readAllRows: readAllRows(deps),
+    updateRow: updateRow(deps),
+    appendAuditLog: appendAuditLog(deps),
+    readConfig: readConfig(deps),
+    appendBudgetRow: makeAppendBudgetRow(deps),
+    readBudgetRows: makeReadBudgetRows(deps),
+  });
+};
+
+export type { AgentWritableFields, AuditSheetEntry, BookingRow, BudgetSummaryRow, TripConfig };

@@ -1,0 +1,204 @@
+import { describe, expect, it, vi } from 'vitest';
+import { buildSheetsClient, type SheetsApi } from '../../src/integrations/sheets.js';
+
+type GetParams = { range: string };
+type AppendParams = { range: string; requestBody: { values: unknown } };
+type BatchUpdateParams = { requestBody: { data: unknown } };
+
+const buildApi = (
+  init: { valuesByRange?: Record<string, readonly (readonly string[])[]> } = {},
+): {
+  api: SheetsApi;
+  get: ReturnType<typeof vi.fn>;
+  append: ReturnType<typeof vi.fn>;
+  batchUpdate: ReturnType<typeof vi.fn>;
+} => {
+  const valuesByRange = init.valuesByRange ?? {};
+  const get = vi.fn(async (params: GetParams) => ({
+    data: { values: valuesByRange[params.range] ?? [] },
+  }));
+  const append = vi.fn(async (_params: AppendParams) => ({ data: {} }));
+  const batchUpdate = vi.fn(async (_params: BatchUpdateParams) => ({ data: {} }));
+  const api = {
+    spreadsheets: { values: { get, append, batchUpdate } },
+  } as unknown as SheetsApi;
+  return { api, get, append, batchUpdate };
+};
+
+const lastCall = <P>(fn: ReturnType<typeof vi.fn>): P =>
+  fn.mock.calls[fn.mock.calls.length - 1]?.[0] as P;
+
+const sampleBookingRow = [
+  'emp_1',
+  'Alice',
+  'a@x.com',
+  '@a',
+  'Eng',
+  'Core',
+  'Kyiv',
+  '',
+  'Tel Aviv',
+  '2026-06-01',
+  '',
+  '2026-06-10',
+  '',
+  '',
+  'UA',
+  'carry-on',
+  'checked',
+  '',
+  '',
+  'No',
+  'Yes',
+  '',
+  '',
+  'coord',
+  '',
+  'Pending',
+  '',
+  '',
+];
+
+describe('sheets client', () => {
+  it('readAllRows decodes rows and skips empty employee ids', async () => {
+    const { api } = buildApi({
+      valuesByRange: {
+        'Bookings!A2:AB': [sampleBookingRow, ['']],
+      },
+    });
+    const client = buildSheetsClient(api, 'sheet-123');
+    const rows = await client.readAllRows();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.employeeId).toBe('emp_1');
+    expect(rows[0]?.rowNumber).toBe(2);
+    expect(rows[0]?.plus1).toBe(false);
+    expect(rows[0]?.ppApproved).toBe('yes');
+  });
+
+  it('updateRow batch-writes whitelisted columns', async () => {
+    const { api, batchUpdate } = buildApi();
+    const client = buildSheetsClient(api, 'sheet-123');
+    await client.updateRow(5, { status: 'Searching', bookingLink: 'https://x' });
+    expect(batchUpdate).toHaveBeenCalledTimes(1);
+    expect(lastCall<BatchUpdateParams>(batchUpdate).requestBody.data).toEqual([
+      { range: 'Bookings!Z5', values: [['Searching']] },
+      { range: 'Bookings!AA5', values: [['https://x']] },
+    ]);
+  });
+
+  it('updateRow with empty patch is a no-op', async () => {
+    const { api, batchUpdate } = buildApi();
+    const client = buildSheetsClient(api, 'sheet-123');
+    await client.updateRow(5, {});
+    expect(batchUpdate).not.toHaveBeenCalled();
+  });
+
+  it('updateRow rejects writes to non-whitelisted columns', async () => {
+    const { api, batchUpdate } = buildApi();
+    const client = buildSheetsClient(api, 'sheet-123');
+    await expect(
+      client.updateRow(5, { employeeId: 'hacker' } as unknown as Record<string, string>),
+    ).rejects.toThrow(/non-writable/);
+    expect(batchUpdate).not.toHaveBeenCalled();
+  });
+
+  it('appendAuditLog appends a 7-column row to the audit tab', async () => {
+    const { api, append } = buildApi();
+    const client = buildSheetsClient(api, 'sheet-123');
+    await client.appendAuditLog({
+      timestamp: '2026-05-14T00:00:00Z',
+      employeeId: 'emp_1',
+      employeeName: 'Alice',
+      step: 'state-machine',
+      action: 'transition',
+      details: 'Awaiting confirmation → Searching',
+      actor: 'system',
+    });
+    expect(append).toHaveBeenCalledTimes(1);
+    const call = lastCall<AppendParams>(append);
+    expect(call.range).toBe('Audit log!A:G');
+    expect(call.requestBody.values).toEqual([
+      [
+        '2026-05-14T00:00:00Z',
+        'emp_1',
+        'Alice',
+        'state-machine',
+        'transition',
+        'Awaiting confirmation → Searching',
+        'system',
+      ],
+    ]);
+  });
+
+  it('appendAuditLog escapes leading formula characters in details', async () => {
+    const { api, append } = buildApi();
+    const client = buildSheetsClient(api, 'sheet-123');
+    await client.appendAuditLog({
+      timestamp: 't',
+      employeeId: 'emp',
+      employeeName: 'n',
+      step: 's',
+      action: 'a',
+      details: '=HYPERLINK("evil","x")',
+      actor: 'system',
+    });
+    const call = lastCall<AppendParams>(append);
+    const row = (call.requestBody.values as readonly (readonly string[])[])[0]!;
+    expect(row[5]).toBe("'=HYPERLINK(\"evil\",\"x\")");
+  });
+
+  it('appendBudgetRow writes 8 columns to Budget summary tab', async () => {
+    const { api, append } = buildApi();
+    const client = buildSheetsClient(api, 'sheet-123');
+    await client.appendBudgetRow({
+      location: 'Antalya',
+      employees: 12,
+      estCostPerPerson: 420,
+      totalEstCost: 5040,
+      actualCostPerPerson: null,
+      totalActualCost: null,
+      percentOfTotal: null,
+      planVsFactDelta: null,
+    });
+    const call = lastCall<AppendParams>(append);
+    expect(call.range).toBe('Budget summary!A:H');
+    expect(call.requestBody.values).toEqual([
+      ['Antalya', 12, 420, 5040, '', '', '', ''],
+    ]);
+  });
+
+  it('readBudgetRows decodes apostrophe-prefixed location and nullable numerics', async () => {
+    const { api } = buildApi({
+      valuesByRange: {
+        'Budget summary!A2:H': [
+          ["'Antalya", '12', '420', '5040', '410', '4920', '0.45', '-120'],
+          ['', '', '', '', '', '', '', ''],
+        ],
+      },
+    });
+    const client = buildSheetsClient(api, 'sheet-123');
+    const rows = await client.readBudgetRows();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.location).toBe('Antalya');
+    expect(rows[0]?.actualCostPerPerson).toBe(410);
+    expect(rows[0]?.planVsFactDelta).toBe(-120);
+  });
+
+  it('readConfig parses budget cap and destinations', async () => {
+    const { api } = buildApi({
+      valuesByRange: {
+        'Config!A2:B': [
+          ['coordinator_prompt', 'No red-eyes please.'],
+          ['budget_cap_usd', '12500'],
+          ['candidate_destinations', 'Antalya, Tbilisi, Larnaca'],
+          ['', ''],
+        ],
+      },
+    });
+    const client = buildSheetsClient(api, 'sheet-123');
+    const cfg = await client.readConfig();
+    expect(cfg.coordinatorPrompt).toBe('No red-eyes please.');
+    expect(cfg.budgetCapUsd).toBe(12500);
+    expect(cfg.candidateDestinations).toEqual(['Antalya', 'Tbilisi', 'Larnaca']);
+  });
+});
