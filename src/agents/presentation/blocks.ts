@@ -1,0 +1,164 @@
+import type {
+  BookingState,
+  Booking as StateBooking,
+  FlightOption,
+} from '../../graph/state.js';
+import {
+  buildOptionsBlocks,
+  type FlightOptionBlock,
+  type SlackBlock,
+} from '../../integrations/slack-blocks.js';
+
+const formatPrice = (usd: number): string => `$${Math.round(usd)}`;
+
+const visaNote = (state: BookingState): string | null => {
+  const v = state.visaStatus;
+  if (!v?.status) return null;
+  if (v.status === 'e_visa') return `e-visa required${v.notes ? ` — ${v.notes}` : ''}`;
+  if (v.status === 'visa_on_arrival') {
+    return `visa on arrival${v.notes ? ` — ${v.notes}` : ''}`;
+  }
+  return null;
+};
+
+const toOptionBlock = (
+  option: FlightOption,
+  index: number,
+  visa: string | null,
+): FlightOptionBlock => ({
+  index,
+  carrier: option.carrier,
+  route: option.summary,
+  durationLabel: `${Math.floor(option.durationMinutes / 60)}h${(option.durationMinutes % 60).toString().padStart(2, '0')}m`,
+  priceLabel: formatPrice(option.priceUsd),
+  stopsLabel: option.segments <= 1 ? 'non-stop' : `${option.segments - 1} stop(s)`,
+  baggageLabel: 'see itinerary',
+  visaNote: visa,
+  operatingCarrierNote: null,
+});
+
+const warningBlock = (text: string): SlackBlock => ({
+  type: 'section',
+  text: { type: 'mrkdwn', text: `:warning: ${text}` },
+});
+
+export const buildSendBlocks = (
+  b: StateBooking,
+  state: BookingState,
+): readonly SlackBlock[] => {
+  const visa = visaNote(state);
+  const recommendation = state.recommendation ?? '';
+  const optionBlocks = state.flightOptions.map((o, i) => toOptionBlock(o, i, visa));
+  const base = buildOptionsBlocks(b.bookingId, recommendation, optionBlocks);
+  const differentReturn =
+    b.returnCity !== null && b.returnCity !== b.departureCity
+      ? [warningBlock(`Return city differs from origin: *${b.returnCity}*`)]
+      : [];
+  return [...differentReturn, ...base];
+};
+
+export const buildReminderBlocks = (b: StateBooking): readonly SlackBlock[] => [
+  {
+    type: 'section',
+    text: {
+      type: 'mrkdwn',
+      text: `*Reminder:* please pick a flight option for booking \`${b.bookingId}\` (${b.destination}).`,
+    },
+  },
+];
+
+export const buildCoordinatorTimeoutBlocks = (
+  b: StateBooking,
+): readonly SlackBlock[] => [
+  {
+    type: 'section',
+    text: {
+      type: 'mrkdwn',
+      text: `*Presentation timeout* — booking \`${b.bookingId}\` (employee \`${b.employeeId}\`) did not pick a flight within 48h. Escalated.`,
+    },
+  },
+];
+
+export const buildDeclineBlocks = (
+  b: StateBooking,
+  quotedReply: string,
+): readonly SlackBlock[] => [
+  {
+    type: 'section',
+    text: {
+      type: 'mrkdwn',
+      text: `*Employee declined trip* — booking \`${b.bookingId}\` (employee \`${b.employeeId}\`).\n> ${quotedReply}`,
+    },
+  },
+];
+
+export const buildNoneBlocks = (
+  b: StateBooking,
+  freeText: string,
+): readonly SlackBlock[] => [
+  {
+    type: 'section',
+    text: {
+      type: 'mrkdwn',
+      text: `*Employee rejected all options* — booking \`${b.bookingId}\` (employee \`${b.employeeId}\`).\n> ${freeText}`,
+    },
+  },
+];
+
+export const buildParseFailBlocks = (b: StateBooking): readonly SlackBlock[] => [
+  {
+    type: 'section',
+    text: {
+      type: 'mrkdwn',
+      text: `*Option choice unparseable* — booking \`${b.bookingId}\` (employee \`${b.employeeId}\`). Two parse attempts failed; escalated.`,
+    },
+  },
+];
+
+export const buildPriceUnstableBlocks = (b: StateBooking): readonly SlackBlock[] => [
+  {
+    type: 'section',
+    text: {
+      type: 'mrkdwn',
+      text: `*Price unstable* — booking \`${b.bookingId}\` (employee \`${b.employeeId}\`). Escalated after 2 re-confirmations.`,
+    },
+  },
+];
+
+export const buildPriceDeltaBlocks = (
+  b: StateBooking,
+  oldUsd: number,
+  newUsd: number,
+): readonly SlackBlock[] => [
+  {
+    type: 'section',
+    text: {
+      type: 'mrkdwn',
+      text: `*Price changed* for booking \`${b.bookingId}\`: was *$${Math.round(oldUsd)}*, now *$${Math.round(newUsd)}*. Still OK? Reply to confirm.`,
+    },
+  },
+];
+
+export const buildOptionUnavailableBlocks = (
+  b: StateBooking,
+  state: BookingState,
+): readonly SlackBlock[] => [
+  {
+    type: 'section',
+    text: {
+      type: 'mrkdwn',
+      text: `:warning: Your selected option is no longer available for booking \`${b.bookingId}\`. Please pick another from the list.`,
+    },
+  },
+  ...buildSendBlocks(b, state),
+];
+
+export const buildSelfBookAckBlocks = (b: StateBooking): readonly SlackBlock[] => [
+  {
+    type: 'section',
+    text: {
+      type: 'mrkdwn',
+      text: `OK, please send the receipt when done for booking \`${b.bookingId}\`.`,
+    },
+  },
+];

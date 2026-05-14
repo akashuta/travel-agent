@@ -7,12 +7,16 @@ export type OrchestratorNode =
   | 'employeeOutreach.reminder'
   | 'search.search'
   | 'compliance.check'
+  | 'presentation.send'
+  | 'presentation.awaitReply'
   | 'plus1Handler.manualHandoff'
   | 'escalation.toCoordinator'
   | 'escalation.nudgeCoordinator'
   | 'visa.escalateIfRequired'
   | 'purchase.confirm'
   | 'purchase.markPurchased'
+  | 'purchase.notifyCoordinator'
+  | 'purchase.requestReceipt'
   | 'receipt.reminder'
   | 'terminal';
 
@@ -24,7 +28,7 @@ export const ORCHESTRATOR_ROUTING: Readonly<Record<BookingStatus, OrchestratorNo
   '+1 — manual handling': 'plus1Handler.manualHandoff',
   'Price flag — awaiting coordinator': 'escalation.nudgeCoordinator',
   'Visa escalation': 'visa.escalateIfRequired',
-  'Awaiting employee': 'employeeOutreach.reminder',
+  'Awaiting employee': 'presentation.awaitReply',
   'Self-purchase — awaiting receipt': 'receipt.reminder',
   'Self-purchased — awaiting reimbursement': 'escalation.toCoordinator',
   'Awaiting purchase': 'purchase.confirm',
@@ -50,3 +54,29 @@ export const route = (state: BookingState): OrchestratorNode => {
   }
   return next;
 };
+
+export const AGENT_TARGETS: ReadonlySet<OrchestratorNode> = new Set<OrchestratorNode>([
+  'confirmation.sendInitialDM',
+  'confirmation.awaitReply',
+  'employeeOutreach.initialDM',
+  'employeeOutreach.reminder',
+  'search.search',
+  'compliance.check',
+  'presentation.send',
+  'presentation.awaitReply',
+  'plus1Handler.manualHandoff',
+  'escalation.toCoordinator',
+  'escalation.nudgeCoordinator',
+  'visa.escalateIfRequired',
+  'purchase.confirm',
+  'purchase.markPurchased',
+  'purchase.notifyCoordinator',
+  'purchase.requestReceipt',
+  'receipt.reminder',
+  'terminal',
+]);
+
+export const routeAfterAgent = (state: BookingState): OrchestratorNode =>
+  AGENT_TARGETS.has(state.currentAgent as OrchestratorNode)
+    ? (state.currentAgent as OrchestratorNode)
+    : 'terminal';

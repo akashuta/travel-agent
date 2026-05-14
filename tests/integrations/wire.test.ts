@@ -141,12 +141,32 @@ describe('buildPorts', () => {
     expect(miss.remove).not.toHaveBeenCalled();
   });
 
-  it('llm.parseOptionChoice and extractReceipt still throw "not implemented"', async () => {
+  it('llm.extractReceipt still throws "not implemented"', async () => {
     const ports = buildPorts(buildDeps());
-    await expect(ports.llm.parseOptionChoice('hi', [])).rejects.toThrow(/parseOptionChoice/);
     await expect(
       ports.llm.extractReceipt({ kind: 'text', text: 'r' }),
     ).rejects.toThrow(/extractReceipt/);
+  });
+
+  it('llm.parseOptionChoice delegates to buildParseOptionChoice (real Anthropic call)', async () => {
+    const create = vi.fn(async () => ({
+      content: [
+        {
+          type: 'tool_use',
+          name: 'option_choice',
+          input: { kind: 'option', optionId: 'opt-A' },
+        },
+      ],
+    }));
+    const anthropic = { messages: { create } } as unknown as LlmClients['anthropic'];
+    const llmClients = { anthropic, chatAnthropic: {} } as unknown as LlmClients;
+    const ports = buildPorts(buildDeps({ llm: llmClients }));
+    await expect(
+      ports.llm.parseOptionChoice('pick option A', [
+        { id: 'opt-A', carrier: 'LH', summary: 'JFK-FRA' },
+      ]),
+    ).resolves.toEqual({ kind: 'option', optionId: 'opt-A' });
+    expect(create).toHaveBeenCalledTimes(1);
   });
 
   it('llm.generateRecommendation short-circuits to "" when summaries are empty', async () => {
