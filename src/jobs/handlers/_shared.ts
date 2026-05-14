@@ -34,5 +34,3 @@ export const loadAndGuard = (
   return { kind: 'ok', booking };
 };
 
-export const minimalState = (booking: Booking): Readonly<{ booking: Booking }> =>
-  Object.freeze({ booking });

@@ -1,3 +1,4 @@
+import type pino from 'pino';
 import type { SqliteDatabase } from '../db/connection.js';
 import type { AuditEntry, AuditLogRow } from '../db/schema.js';
 
@@ -135,6 +136,7 @@ export type TransitionDeps = Readonly<{
   appendAudit: (db: SqliteDatabase, entry: AuditEntry) => AuditLogRow;
   emitSheetSync: (bookingId: string) => Promise<void>;
   now: () => Date;
+  logger: Pick<pino.Logger, 'error'>;
 }>;
 
 type BookingStatusRow = { readonly status: BookingStatus; readonly employee_id: string };
@@ -204,6 +206,6 @@ export const transition = async (
   runTxn(deps, bookingId, newStatus, reason ?? null);
   await deps.emitSheetSync(bookingId).catch((err: unknown) => {
     const msg = err instanceof Error ? err.message : String(err);
-    console.error(`sheet-sync failed for booking ${bookingId}: ${msg}`);
+    deps.logger.error({ event: 'sheet-sync-failed', bookingId, err: msg }, 'sheet-sync emit failed after committed transition');
   });
 };

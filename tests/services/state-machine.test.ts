@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
   BOOKING_STATUSES,
   InvalidTransitionError,
@@ -78,6 +78,10 @@ describe('canTransition matrix', () => {
   });
 });
 
+const silentLogger = (): Pick<import('pino').Logger, 'error'> => ({
+  error: () => undefined,
+});
+
 const buildDeps = (db: TempDb['db']): {
   deps: TransitionDeps;
   syncCalls: { bookingId: string }[];
@@ -90,6 +94,7 @@ const buildDeps = (db: TempDb['db']): {
       syncCalls.push({ bookingId });
     },
     now: () => new Date('2026-05-14T10:00:00.000Z'),
+    logger: silentLogger(),
   };
   return { deps, syncCalls };
 };
@@ -165,6 +170,7 @@ describe('transition() invalid edge', () => {
   it('sheet-sync failure does NOT roll back the status change', async () => {
     const { db } = fresh();
     const booking = insertBooking(db, sampleBooking({ status: 'Pending' }));
+    const errCalls: ReadonlyArray<unknown>[] = [];
     const deps: TransitionDeps = {
       db,
       appendAudit: appendAuditEntry,
@@ -172,13 +178,15 @@ describe('transition() invalid edge', () => {
         throw new Error('sheets down');
       },
       now: () => new Date('2026-05-14T10:00:00.000Z'),
+      logger: { error: (...args: unknown[]) => errCalls.push(args) },
     };
-    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
     await transition(deps, booking.bookingId, 'Awaiting confirmation');
 
     const after = getBookingById(db, booking.bookingId);
     expect(after?.status).toBe('Awaiting confirmation');
-    errSpy.mockRestore();
+    expect(errCalls).toHaveLength(1);
+    const [firstObj] = errCalls[0] ?? [];
+    expect(firstObj).toMatchObject({ event: 'sheet-sync-failed', bookingId: booking.bookingId });
   });
 });

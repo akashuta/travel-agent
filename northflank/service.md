@@ -64,9 +64,10 @@ Re-measure sizing past ~100k booking rows.
 - App hard-kill timer (`registerShutdown.hardKillMs`): **25 s**
 - Drain order (wired in `src/index.ts` via `registerShutdown`):
   1. `fastify.close()` — stop accepting new HTTP traffic.
-  2. BullMQ worker `.close()` for every registered worker.
-  3. ioredis `.quit()`.
-  4. SQLite `db.close()`.
+  2. `slack.stop()` — disconnect the Bolt socket-mode WebSocket.
+  3. `scheduler.close()` — internally drains every registered BullMQ
+     worker, closes the queues, then `quit()`s the ioredis connection.
+  4. `db.close()` — flushes WAL and closes the SQLite handle.
 - On SIGTERM the shutdown helper logs `{ event: shutdown-step, step, ok,
   durationMs }` per step; on hard-kill it calls `process.exit(1)` so
   Northflank surfaces the failure.

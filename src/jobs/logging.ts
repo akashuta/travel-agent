@@ -1,4 +1,5 @@
 import type pino from 'pino';
+import { LOG_REDACT_PATHS } from '../config/constants.js';
 
 export const jobLogPaths: readonly string[] = Object.freeze([
   'booking.employee_email',
@@ -18,5 +19,10 @@ export const jobLogPaths: readonly string[] = Object.freeze([
 export const withJobLogger = (parent: pino.Logger, queue: string): pino.Logger =>
   parent.child(
     { queue },
-    { redact: { paths: [...jobLogPaths], censor: '[REDACTED]' } },
+    {
+      redact: {
+        paths: [...LOG_REDACT_PATHS, ...jobLogPaths],
+        censor: '[REDACTED]',
+      },
+    },
   );

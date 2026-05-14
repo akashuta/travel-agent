@@ -33,6 +33,7 @@ describe('transition() — transaction rollback', () => {
         syncCalls.push(bookingId);
       },
       now: () => new Date('2026-05-14T10:00:00.000Z'),
+      logger: { error: () => undefined },
     };
 
     await expect(
@@ -60,6 +61,7 @@ describe('transition() — transaction rollback', () => {
       },
       emitSheetSync: async () => undefined,
       now: () => new Date(),
+      logger: { error: () => undefined },
     };
     try {
       await transition(deps, booking.bookingId, 'Awaiting confirmation');

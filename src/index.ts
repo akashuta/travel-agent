@@ -45,18 +45,23 @@ const queriesAdapter: QueriesShim = Object.freeze({
 
 const sheetSyncNoop = async (_bookingId: string): Promise<void> => undefined;
 
-const buildStateMachineAdapter = (db: SqliteDatabase): StateMachineShim =>
+const buildStateMachineAdapter = (
+  db: SqliteDatabase,
+  logger: Pick<import('pino').Logger, 'error'>,
+): StateMachineShim =>
   Object.freeze({
-    transition: async (bookingId, _from, to) => {
+    transition: async (bookingId, _from, to, reason) => {
       await realStateMachine.transition(
         {
           db,
           appendAudit: realQueries.appendAuditEntry,
           emitSheetSync: sheetSyncNoop,
           now: () => new Date(),
+          logger,
         },
         bookingId,
         to,
+        reason,
       );
     },
     canTransition: realStateMachine.canTransition,
@@ -97,7 +102,7 @@ export const boot = async (): Promise<BootHandles> => {
         env,
         db,
         queries: queriesAdapter,
-        stateMachine: buildStateMachineAdapter(db),
+        stateMachine: buildStateMachineAdapter(db, logger),
         agents,
         logger,
       })

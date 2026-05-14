@@ -26,7 +26,12 @@ export type QueriesShim = Readonly<{
 }>;
 
 export type StateMachineShim = Readonly<{
-  transition: (bookingId: string, from: BookingStatus, to: BookingStatus) => Promise<void>;
+  transition: (
+    bookingId: string,
+    from: BookingStatus,
+    to: BookingStatus,
+    reason?: string,
+  ) => Promise<void>;
   canTransition: (from: BookingStatus, to: BookingStatus) => boolean;
 }>;
 
@@ -40,7 +45,3 @@ export type HandlerDeps = Readonly<{
   logger: pino.Logger;
 }>;
 
-export const noopStateMachine: StateMachineShim = Object.freeze({
-  transition: async (): Promise<void> => undefined,
-  canTransition: (): boolean => true,
-});
