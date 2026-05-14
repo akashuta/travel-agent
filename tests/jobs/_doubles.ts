@@ -93,7 +93,10 @@ const buildAgents = (record: (entry: AgentCall) => void): AgentNodes => {
       escalation: named('receipt.escalation'),
       parseReceipt: noopAgent,
     },
-    search: { searchFlights: named('search.searchFlights'), priceFlagCheck: noopAgent },
+    search: {
+      search: named('search.search'),
+      refresh: async () => ({ freshOption: null, priceChanged: false }),
+    },
     visa: { check: noopAgent, escalateIfRequired: noopAgent },
     purchase: { confirm: noopAgent, markPurchased: noopAgent },
     plus1Handler: { manualHandoff: noopAgent },

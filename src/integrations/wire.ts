@@ -19,7 +19,7 @@ import type { VisaChecker } from './sherpa.js';
 import type { LlmClients } from './llm.js';
 import type { Queues } from '../jobs/types.js';
 import { ALL_MAIN_QUEUES, type MainQueueName } from '../jobs/queue-names.js';
-import { buildParseConfirmationIntent } from './llm/intents.js';
+import { buildParseConfirmationIntent, buildGenerateRecommendation } from './llm/intents.js';
 
 export type SlackWireDeps = Readonly<{
   app: SlackApp;
@@ -117,7 +117,7 @@ export const buildLlmPort = (clients: LlmClients): LlmPort => {
     parseConfirmationIntent: buildParseConfirmationIntent(clients.anthropic),
     parseOptionChoice: async () => llmNotImplemented('parseOptionChoice'),
     extractReceipt: async () => llmNotImplemented('extractReceipt'),
-    generateRecommendation: async () => llmNotImplemented('generateRecommendation'),
+    generateRecommendation: buildGenerateRecommendation(clients.anthropic),
   };
   return Object.freeze(port);
 };

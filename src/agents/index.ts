@@ -3,7 +3,6 @@ import type { BookingState } from '../graph/state.js';
 import * as employeeOutreach from './employee-outreach.js';
 import * as escalation from './escalation.js';
 import * as receipt from './receipt.js';
-import * as search from './search.js';
 import * as visa from './visa.js';
 import * as purchase from './purchase.js';
 import * as plus1Handler from './plus1-handler.js';
@@ -14,6 +13,11 @@ import {
   type ConfirmationDeps,
   type ConfirmationReply,
 } from './confirmation/index.js';
+import {
+  buildSearchAgent,
+  type SearchAgent,
+  type SearchDeps,
+} from './search/index.js';
 
 export type AgentStep<S> = (state: S) => Promise<Partial<S>>;
 
@@ -34,10 +38,7 @@ export type AgentNodes = {
     escalation: AgentStep<BookingState>;
     parseReceipt: AgentStep<BookingState>;
   };
-  readonly search: {
-    searchFlights: AgentStep<BookingState>;
-    priceFlagCheck: AgentStep<BookingState>;
-  };
+  readonly search: SearchAgent;
   readonly visa: {
     check: AgentStep<BookingState>;
     escalateIfRequired: AgentStep<BookingState>;
@@ -61,9 +62,15 @@ const noopConfirmation: ConfirmationAgent = Object.freeze({
   escalateOnTimeout: async () => ({}),
 });
 
+const noopSearch: SearchAgent = Object.freeze({
+  search: async () => ({}),
+  refresh: async () => ({ freshOption: null, priceChanged: false }),
+});
+
 export type BuildAgentsDeps = Readonly<{
   orchestrator?: OrchestratorDeps;
   confirmation?: ConfirmationDeps;
+  search?: SearchDeps;
 }>;
 
 export const buildAgentNodes = (
@@ -88,10 +95,7 @@ export const buildAgentNodes = (
     escalation: bind(logger, receipt.escalation),
     parseReceipt: bind(logger, receipt.parseReceipt),
   },
-  search: {
-    searchFlights: bind(logger, search.searchFlights),
-    priceFlagCheck: bind(logger, search.priceFlagCheck),
-  },
+  search: deps?.search ? buildSearchAgent(deps.search) : noopSearch,
   visa: {
     check: bind(logger, visa.check),
     escalateIfRequired: bind(logger, visa.escalateIfRequired),

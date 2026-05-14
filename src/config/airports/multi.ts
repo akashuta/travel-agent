@@ -1,0 +1,81 @@
+import type { AirportCatalogueEntry } from './types.js';
+
+export const MULTI_AIRPORT_CITIES: readonly AirportCatalogueEntry[] = [
+  {
+    canonicalName: 'Moscow',
+    aliases: ['Москва', 'Moskva', 'Moskau', 'Mosca'],
+    iata: ['SVO', 'DME', 'VKO'],
+    default: 'SVO',
+    country: 'RU',
+  },
+  {
+    canonicalName: 'Istanbul',
+    aliases: ['Стамбул', 'İstanbul', 'Istambul', 'Konstantinopol'],
+    iata: ['IST', 'SAW'],
+    default: 'IST',
+    country: 'TR',
+  },
+  {
+    canonicalName: 'Bangkok',
+    aliases: ['Бангкок', 'Krung Thep', 'Krungthep'],
+    iata: ['BKK', 'DMK'],
+    default: 'BKK',
+    country: 'TH',
+  },
+  {
+    canonicalName: 'London',
+    aliases: ['Лондон', 'Londres', 'Londra'],
+    iata: ['LHR', 'LGW', 'STN', 'LTN'],
+    default: 'LHR',
+    country: 'GB',
+  },
+  {
+    canonicalName: 'Tokyo',
+    aliases: ['Токио', 'Tokio', 'Tōkyō'],
+    iata: ['HND', 'NRT'],
+    default: 'HND',
+    country: 'JP',
+  },
+  {
+    canonicalName: 'New York',
+    aliases: ['Нью-Йорк', 'Nyu-York', 'NYC', 'New York City'],
+    iata: ['JFK', 'LGA', 'EWR'],
+    default: 'JFK',
+    country: 'US',
+  },
+  {
+    canonicalName: 'Paris',
+    aliases: ['Париж', 'Parizh', 'Parigi'],
+    iata: ['CDG', 'ORY'],
+    default: 'CDG',
+    country: 'FR',
+  },
+  {
+    canonicalName: 'Berlin',
+    aliases: ['Берлин', 'Berlín'],
+    iata: ['BER'],
+    default: 'BER',
+    country: 'DE',
+  },
+  {
+    canonicalName: 'Milan',
+    aliases: ['Милан', 'Milano', 'Mailand'],
+    iata: ['MXP', 'LIN', 'BGY'],
+    default: 'MXP',
+    country: 'IT',
+  },
+  {
+    canonicalName: 'Rome',
+    aliases: ['Рим', 'Roma'],
+    iata: ['FCO', 'CIA'],
+    default: 'FCO',
+    country: 'IT',
+  },
+  {
+    canonicalName: 'Stockholm',
+    aliases: ['Стокгольм', 'Estocolmo'],
+    iata: ['ARN', 'BMA'],
+    default: 'ARN',
+    country: 'SE',
+  },
+];

@@ -245,7 +245,7 @@ describe('orchestrator', () => {
     const result = await orchestrator(harness.deps)(buildState(initial));
 
     expect(harness.transition).not.toHaveBeenCalled();
-    expect(result).toEqual({ booking: initial, currentAgent: 'search.searchFlights' });
+    expect(result).toEqual({ booking: initial, currentAgent: 'search.search' });
   });
 
   it('throws OrchestratorError on unknown status', async () => {
