@@ -1,4 +1,4 @@
-export const PRICE_FLAG_THRESHOLD_USD = 1500;
+export const PRICE_THRESHOLD_USD = 1500;
 
 export const MAX_AGENT_RETRIES = 3;
 

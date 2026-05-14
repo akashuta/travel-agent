@@ -1,0 +1,169 @@
+import type {
+  BookingState,
+  Booking as StateBooking,
+  VisaCheckResult,
+} from '../../graph/state.js';
+import type { VisaCheckOutcome } from '../../integrations/sherpa.js';
+import { PRICE_THRESHOLD_USD } from '../../config/constants.js';
+import { QUEUE } from '../../jobs/queue-names.js';
+import { NODE, requireBooking, type ComplianceDeps } from './index.js';
+import { toVisaCheckResult } from './visa-status.js';
+
+const TIMEOUT_MS = 48 * 60 * 60 * 1000;
+
+const coordinatorPriceBlocks = (
+  b: StateBooking,
+  priceUsd: number,
+): readonly Readonly<Record<string, unknown>>[] => [
+  {
+    type: 'section',
+    text: {
+      type: 'mrkdwn',
+      text: `*Price flag* — booking \`${b.bookingId}\` (employee \`${b.employeeId}\`)\n• Route: *${b.departureCity}* → *${b.destination}*\n• Dates: ${b.dates.from}${b.dates.return ? ` / ${b.dates.return}` : ''}\n• Cheapest: *$${priceUsd}* (over $${PRICE_THRESHOLD_USD})`,
+    },
+  },
+];
+
+const coordinatorVisaBlocks = (
+  b: StateBooking,
+  outcome: VisaCheckOutcome,
+): readonly Readonly<Record<string, unknown>>[] => [
+  {
+    type: 'section',
+    text: {
+      type: 'mrkdwn',
+      text: `*Visa required* — booking \`${b.bookingId}\` (employee \`${b.employeeId}\`)\n• Passport: *${b.passportCountry}* → *${b.destination}*\n• Status: *${outcome.status}*${outcome.details ? `\n• Notes: ${outcome.details}` : ''}${outcome.applyLink ? `\n• Apply: ${outcome.applyLink}` : ''}`,
+    },
+  },
+];
+
+const escalationDetailsBlocks = (
+  b: StateBooking,
+  text: string,
+): readonly Readonly<Record<string, unknown>>[] => [
+  {
+    type: 'section',
+    text: {
+      type: 'mrkdwn',
+      text: `*${text}* — booking \`${b.bookingId}\` (employee \`${b.employeeId}\`)`,
+    },
+  },
+];
+
+const findCheapestPriceUsd = (deps: ComplianceDeps, bookingId: string): number | null => {
+  const search = deps.queries.getLatestSearch(deps.db, bookingId);
+  if (!search) return null;
+  const summaries = deps.queries.getSummariesForSearch(deps.db, search.id);
+  const first = summaries[0];
+  return first ? first.priceUsd : null;
+};
+
+const enqueueCoordinatorTimeout = async (
+  deps: ComplianceDeps,
+  bookingId: string,
+  kind: 'price' | 'visa',
+): Promise<void> => {
+  await deps.jobs.schedule(QUEUE.coordinatorTimeout, `${kind}:${bookingId}`, TIMEOUT_MS, {
+    bookingId,
+    enqueuedAt: Date.now(),
+    cause: `${kind}-timeout`,
+  });
+};
+
+export const runVisaStep = async (
+  deps: ComplianceDeps,
+  b: StateBooking,
+): Promise<Partial<BookingState>> => {
+  const outcome = await deps.sherpa.checkVisa(b.passportCountry, b.destination, []);
+  const visaStatus: VisaCheckResult = toVisaCheckResult(outcome);
+  if (outcome.status === 'full_visa') {
+    await deps.stateMachine.transition(
+      b.bookingId,
+      b.status,
+      'Visa escalation',
+      'full visa required',
+    );
+    await deps.slack.sendCoordinatorDm(
+      coordinatorVisaBlocks(b, outcome),
+      `Visa escalation for booking ${b.bookingId}`,
+    );
+    await enqueueCoordinatorTimeout(deps, b.bookingId, 'visa');
+    return { visaStatus, currentAgent: NODE.awaitCoordinator };
+  }
+  if (outcome.status === 'unknown') {
+    await deps.stateMachine.transition(
+      b.bookingId,
+      b.status,
+      'Escalated',
+      'visa requirement could not be verified — verify manually',
+    );
+    return { visaStatus, currentAgent: NODE.escalated };
+  }
+  await deps.stateMachine.transition(
+    b.bookingId,
+    b.status,
+    'Awaiting employee',
+    'compliance ok',
+  );
+  return { visaStatus, currentAgent: NODE.toPresentation };
+};
+
+const handlePpFail = async (
+  deps: ComplianceDeps,
+  b: StateBooking,
+): Promise<Partial<BookingState>> => {
+  await deps.stateMachine.transition(
+    b.bookingId,
+    b.status,
+    'PP approval pending',
+    're-check failed',
+  );
+  return { currentAgent: NODE.awaitPpResolution };
+};
+
+const handlePriceFlag = async (
+  deps: ComplianceDeps,
+  b: StateBooking,
+  priceUsd: number,
+): Promise<Partial<BookingState>> => {
+  await deps.stateMachine.transition(
+    b.bookingId,
+    b.status,
+    'Price flag — awaiting coordinator',
+    `price $${priceUsd}`,
+  );
+  await deps.slack.sendCoordinatorDm(
+    coordinatorPriceBlocks(b, priceUsd),
+    `Price flag for booking ${b.bookingId}`,
+  );
+  await enqueueCoordinatorTimeout(deps, b.bookingId, 'price');
+  return { currentAgent: NODE.awaitCoordinator };
+};
+
+const handleMissingSearch = async (
+  deps: ComplianceDeps,
+  b: StateBooking,
+): Promise<Partial<BookingState>> => {
+  await deps.stateMachine.transition(
+    b.bookingId,
+    b.status,
+    'Escalated',
+    'no search results for compliance',
+  );
+  await deps.slack.sendCoordinatorDm(
+    escalationDetailsBlocks(b, 'Compliance has no flight summaries to check'),
+    `No flights available for compliance on booking ${b.bookingId}`,
+  );
+  return { currentAgent: NODE.escalated };
+};
+
+export const buildCheck =
+  (deps: ComplianceDeps) =>
+  async (state: BookingState): Promise<Partial<BookingState>> => {
+    const b = requireBooking(state);
+    if (b.ppApproved !== 'yes') return handlePpFail(deps, b);
+    const cheapest = findCheapestPriceUsd(deps, b.bookingId);
+    if (cheapest === null) return handleMissingSearch(deps, b);
+    if (cheapest > PRICE_THRESHOLD_USD) return handlePriceFlag(deps, b, cheapest);
+    return runVisaStep(deps, b);
+  };

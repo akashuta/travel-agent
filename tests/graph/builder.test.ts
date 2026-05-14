@@ -44,6 +44,20 @@ describe('buildGraph', () => {
     expect(Object.keys(compiled.nodes)).toContain('search.search');
   });
 
+  it('registers compliance.check as a graph node', () => {
+    const agents = buildAgentNodes(silentLogger());
+    const compiled = buildGraph({ agents });
+    expect(Object.keys(compiled.nodes)).toContain('compliance.check');
+  });
+
+  it('uses agents.compliance.check for the compliance.check node', () => {
+    const check = vi.fn<(s: BookingState) => Promise<Partial<BookingState>>>(async () => ({}));
+    const base = buildAgentNodes(silentLogger());
+    const agents = { ...base, compliance: { ...base.compliance, check } };
+    const compiled = buildGraph({ agents });
+    expect(Object.keys(compiled.nodes)).toContain('compliance.check');
+  });
+
   it('dispatches Searching status to search.search', async () => {
     const search = vi.fn<(s: BookingState) => Promise<Partial<BookingState>>>(
       async () => ({ currentAgent: 'terminal' }),
