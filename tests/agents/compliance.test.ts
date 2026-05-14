@@ -1,0 +1,639 @@
+import { describe, expect, it, vi, onTestFinished } from 'vitest';
+import pino from 'pino';
+import {
+  buildComplianceAgent,
+  type ComplianceDeps,
+} from '../../src/agents/compliance/index.js';
+import type { Booking } from '../../src/db/schema.js';
+import type { BookingState, BookingStatus } from '../../src/graph/state.js';
+import type { VisaCheckOutcome } from '../../src/integrations/sherpa.js';
+import type {
+  FlightSearchRow,
+  FlightSummaryRow,
+} from '../../src/db/flight-search.js';
+import {
+  createJobsFake,
+  createSherpaFake,
+  createSlackFake,
+} from '../_fakes/index.js';
+
+const silentLogger = (): pino.Logger =>
+  pino({ level: 'silent' }, { write: () => true } as unknown as NodeJS.WritableStream);
+
+const buildBooking = (overrides: Partial<Booking> = {}): Booking => ({
+  bookingId: 'b123',
+  employeeId: 'U_emp',
+  status: 'Searching',
+  departureCity: 'Kyiv',
+  returnCity: null,
+  departureAirports: ['KBP'],
+  returnAirports: [],
+  destination: 'Lisbon',
+  dates: { from: '2026-06-01', return: '2026-06-10' },
+  baggageOutbound: 'carry-on',
+  baggageReturn: 'none',
+  passportCountry: 'UA',
+  travelingWithPlus1: false,
+  ppApproved: 'yes',
+  selfPurchase: false,
+  flightOptions: [],
+  selectedOption: null,
+  visaStatus: null,
+  escalationReason: null,
+  receiptData: null,
+  assignedCoordinator: null,
+  createdAt: '2026-05-01T00:00:00.000Z',
+  updatedAt: '2026-05-01T00:00:00.000Z',
+  ...overrides,
+});
+
+const buildState = (booking: Booking): BookingState => ({
+  booking,
+  flightOptions: [],
+  selectedOption: null,
+  visaStatus: null,
+  escalationReason: null,
+  receiptData: null,
+  recommendation: null,
+  presentationSentAt: null,
+  reConfirmCycleCount: 0,
+  messages: [],
+  currentAgent: 'compliance.check',
+  retryCount: 0,
+  lastUpdated: '1970-01-01T00:00:00.000Z',
+});
+
+const buildSearchRow = (id: string, bookingId: string): FlightSearchRow => ({
+  id,
+  bookingId,
+  paramsJson: '[]',
+  source: 'initial',
+  createdAt: '2026-05-14T10:00:00.000Z',
+});
+
+const buildSummaryRow = (
+  id: string,
+  searchId: string,
+  rank: number,
+  priceUsd: number,
+): FlightSummaryRow => ({
+  id,
+  searchId,
+  rank,
+  airline: 'TAP',
+  flightNumber: 'TP123',
+  departIata: 'KBP',
+  arriveIata: 'LIS',
+  departAt: '2026-06-01T10:00:00.000Z',
+  arriveAt: '2026-06-01T14:00:00.000Z',
+  segments: 1,
+  baggageOutbound: 'carry-on',
+  baggageReturn: 'none',
+  priceUsd,
+  routeJson: '["KBP","LIS"]',
+  rawSummaryJson: '{}',
+});
+
+const buildOutcome = (overrides: Partial<VisaCheckOutcome> = {}): VisaCheckOutcome =>
+  Object.freeze({
+    status: 'no_visa',
+    source: 'sherpa',
+    passport: 'UA',
+    destination: 'PT',
+    details: null,
+    applyLink: null,
+    ...overrides,
+  });
+
+type Harness = Readonly<{
+  deps: ComplianceDeps;
+  slack: ReturnType<typeof createSlackFake>;
+  jobs: ReturnType<typeof createJobsFake>;
+  sherpa: ReturnType<typeof createSherpaFake>;
+  transition: ReturnType<typeof vi.fn>;
+  getLatestSearch: ReturnType<typeof vi.fn>;
+  getSummariesForSearch: ReturnType<typeof vi.fn>;
+}>;
+
+type HarnessOpts = {
+  transitionImpl?: (
+    bookingId: string,
+    from: BookingStatus,
+    to: BookingStatus,
+    reason?: string,
+  ) => Promise<void>;
+  search?: FlightSearchRow | null;
+  summaries?: readonly FlightSummaryRow[];
+};
+
+const buildHarness = (opts: HarnessOpts = {}): Harness => {
+  const transition = vi.fn<
+    (
+      bookingId: string,
+      from: BookingStatus,
+      to: BookingStatus,
+      reason?: string,
+    ) => Promise<void>
+  >(opts.transitionImpl ?? (async () => undefined));
+  const slack = createSlackFake();
+  const jobs = createJobsFake();
+  const sherpa = createSherpaFake();
+  const searchRow: FlightSearchRow | null =
+    opts.search === undefined ? buildSearchRow('s1', 'b123') : opts.search;
+  const summaries: readonly FlightSummaryRow[] =
+    opts.summaries ?? [buildSummaryRow('sum1', 's1', 1, 800)];
+  const getLatestSearch = vi.fn(() => searchRow);
+  const getSummariesForSearch = vi.fn(() => summaries);
+  const deps: ComplianceDeps = {
+    db: {} as ComplianceDeps['db'],
+    queries: {
+      getBookingById: () => null,
+      getLatestSearch,
+      getSummariesForSearch,
+    },
+    sherpa,
+    slack,
+    jobs,
+    stateMachine: { transition },
+    clock: { nowIso: () => '2026-05-14T10:00:00.000Z' },
+    logger: silentLogger(),
+  };
+  onTestFinished(() => {
+    vi.clearAllMocks();
+  });
+  return {
+    deps,
+    slack,
+    jobs,
+    sherpa,
+    transition,
+    getLatestSearch,
+    getSummariesForSearch,
+  };
+};
+
+describe('compliance.check — PP re-check', () => {
+  it('ppApproved=no → transitions PP approval pending and skips price/visa', async () => {
+    const booking = buildBooking({ ppApproved: 'no' });
+    const h = buildHarness();
+    const agent = buildComplianceAgent(h.deps);
+
+    const result = await agent.check(buildState(booking));
+
+    expect(h.transition).toHaveBeenCalledTimes(1);
+    expect(h.transition).toHaveBeenCalledWith(
+      'b123',
+      'Searching',
+      'PP approval pending',
+      're-check failed',
+    );
+    expect(h.sherpa.checkVisa).not.toHaveBeenCalled();
+    expect(h.jobs.schedule).not.toHaveBeenCalled();
+    expect(h.slack.sendCoordinatorDm).not.toHaveBeenCalled();
+    expect(h.getLatestSearch).not.toHaveBeenCalled();
+    expect(result).toEqual({ currentAgent: 'orchestrator' });
+  });
+});
+
+describe('compliance.check — price flag', () => {
+  it('cheapest > threshold → transitions Price flag, DM, schedules 48h coordinator-timeout', async () => {
+    const booking = buildBooking();
+    const h = buildHarness({
+      summaries: [buildSummaryRow('sum1', 's1', 1, 2000)],
+    });
+    const agent = buildComplianceAgent(h.deps);
+
+    const result = await agent.check(buildState(booking));
+
+    expect(h.transition).toHaveBeenCalledTimes(1);
+    expect(h.transition).toHaveBeenCalledWith(
+      'b123',
+      'Searching',
+      'Price flag — awaiting coordinator',
+      'price $2000',
+    );
+    expect(h.slack.sendCoordinatorDm).toHaveBeenCalledTimes(1);
+    expect(h.jobs.schedule).toHaveBeenCalledTimes(1);
+    expect(h.jobs.schedule).toHaveBeenCalledWith(
+      'coordinator-timeout',
+      'price:b123',
+      48 * 60 * 60 * 1000,
+      expect.objectContaining({ bookingId: 'b123', cause: 'price-timeout' }),
+    );
+    expect(h.sherpa.checkVisa).not.toHaveBeenCalled();
+    expect(result).toEqual({ currentAgent: 'escalation.nudgeCoordinator' });
+  });
+
+  it('cheapest == threshold ($1500) → does NOT flag price, proceeds to visa check', async () => {
+    const booking = buildBooking();
+    const h = buildHarness({
+      summaries: [buildSummaryRow('sum1', 's1', 1, 1500)],
+    });
+    h.sherpa.checkVisa.mockResolvedValueOnce(buildOutcome({ status: 'no_visa' }));
+    const agent = buildComplianceAgent(h.deps);
+
+    await agent.check(buildState(booking));
+
+    expect(h.sherpa.checkVisa).toHaveBeenCalledTimes(1);
+    expect(h.transition).toHaveBeenCalledWith(
+      'b123',
+      'Searching',
+      'Awaiting employee',
+      'compliance ok',
+    );
+    expect(h.jobs.schedule).not.toHaveBeenCalled();
+  });
+});
+
+describe('compliance.check — visa branches', () => {
+  it('no_visa → visaStatus delta required=false, transitions Awaiting employee, no coordinator DM', async () => {
+    const booking = buildBooking();
+    const h = buildHarness();
+    h.sherpa.checkVisa.mockResolvedValueOnce(
+      buildOutcome({ status: 'no_visa', source: 'sherpa', details: null, applyLink: null }),
+    );
+    const agent = buildComplianceAgent(h.deps);
+
+    const result = await agent.check(buildState(booking));
+
+    expect(h.sherpa.checkVisa).toHaveBeenCalledWith('UA', 'Lisbon', []);
+    expect(h.transition).toHaveBeenCalledWith(
+      'b123',
+      'Searching',
+      'Awaiting employee',
+      'compliance ok',
+    );
+    expect(h.slack.sendCoordinatorDm).not.toHaveBeenCalled();
+    expect(result).toEqual({
+      visaStatus: { status: 'no_visa', source: 'sherpa', notes: null, required: false },
+      currentAgent: 'presentation.send',
+    });
+  });
+
+  it('e_visa → visaStatus required=true (notes carry apply link), transitions Awaiting employee', async () => {
+    const booking = buildBooking();
+    const h = buildHarness();
+    h.sherpa.checkVisa.mockResolvedValueOnce(
+      buildOutcome({
+        status: 'e_visa',
+        source: 'sherpa',
+        details: 'e-visa available online',
+        applyLink: 'https://evisa.example.com',
+      }),
+    );
+    const agent = buildComplianceAgent(h.deps);
+
+    const result = await agent.check(buildState(booking));
+
+    expect(h.transition).toHaveBeenCalledWith(
+      'b123',
+      'Searching',
+      'Awaiting employee',
+      'compliance ok',
+    );
+    expect(result.visaStatus).toEqual({
+      status: 'e_visa',
+      source: 'sherpa',
+      notes: 'e-visa available online — Apply: https://evisa.example.com',
+      required: true,
+    });
+    expect(result.currentAgent).toBe('presentation.send');
+  });
+
+  it('visa_on_arrival → visaStatus required=true, transitions Awaiting employee', async () => {
+    const booking = buildBooking();
+    const h = buildHarness();
+    h.sherpa.checkVisa.mockResolvedValueOnce(
+      buildOutcome({
+        status: 'visa_on_arrival',
+        source: 'sherpa',
+        details: 'VoA $50',
+        applyLink: null,
+      }),
+    );
+    const agent = buildComplianceAgent(h.deps);
+
+    const result = await agent.check(buildState(booking));
+
+    expect(h.transition).toHaveBeenCalledWith(
+      'b123',
+      'Searching',
+      'Awaiting employee',
+      'compliance ok',
+    );
+    expect(result.visaStatus).toEqual({
+      status: 'visa_on_arrival',
+      source: 'sherpa',
+      notes: 'VoA $50',
+      required: true,
+    });
+  });
+
+  it('full_visa → transitions Visa escalation, DM, schedules 48h visa-timeout, writes visaStatus', async () => {
+    const booking = buildBooking();
+    const h = buildHarness();
+    h.sherpa.checkVisa.mockResolvedValueOnce(
+      buildOutcome({
+        status: 'full_visa',
+        source: 'sherpa',
+        details: 'embassy visit required',
+        applyLink: null,
+      }),
+    );
+    const agent = buildComplianceAgent(h.deps);
+
+    const result = await agent.check(buildState(booking));
+
+    expect(h.transition).toHaveBeenCalledTimes(1);
+    expect(h.transition).toHaveBeenCalledWith(
+      'b123',
+      'Searching',
+      'Visa escalation',
+      'full visa required',
+    );
+    expect(h.slack.sendCoordinatorDm).toHaveBeenCalledTimes(1);
+    expect(h.jobs.schedule).toHaveBeenCalledWith(
+      'coordinator-timeout',
+      'visa:b123',
+      48 * 60 * 60 * 1000,
+      expect.objectContaining({ bookingId: 'b123', cause: 'visa-timeout' }),
+    );
+    expect(result.visaStatus).toEqual({
+      status: 'full_visa',
+      source: 'sherpa',
+      notes: 'embassy visit required',
+      required: true,
+    });
+    expect(result.currentAgent).toBe('escalation.nudgeCoordinator');
+  });
+
+  it('full_visa via static-mapping → delta carries source=static-mapping and still escalates', async () => {
+    const booking = buildBooking();
+    const h = buildHarness();
+    h.sherpa.checkVisa.mockResolvedValueOnce(
+      buildOutcome({ status: 'full_visa', source: 'static-mapping', details: null, applyLink: null }),
+    );
+    const agent = buildComplianceAgent(h.deps);
+
+    const result = await agent.check(buildState(booking));
+
+    expect(h.transition).toHaveBeenCalledWith(
+      'b123',
+      'Searching',
+      'Visa escalation',
+      'full visa required',
+    );
+    expect(result.visaStatus).toEqual({
+      status: 'full_visa',
+      source: 'static-mapping',
+      notes: null,
+      required: true,
+    });
+  });
+
+  it('unknown → transitions Escalated with verify-manually reason, writes visaStatus', async () => {
+    const booking = buildBooking();
+    const h = buildHarness();
+    h.sherpa.checkVisa.mockResolvedValueOnce(
+      buildOutcome({
+        status: 'unknown',
+        source: 'static-mapping',
+        details: 'Visa requirement could not be verified automatically. Please check manually.',
+        applyLink: null,
+      }),
+    );
+    const agent = buildComplianceAgent(h.deps);
+
+    const result = await agent.check(buildState(booking));
+
+    expect(h.transition).toHaveBeenCalledWith(
+      'b123',
+      'Searching',
+      'Escalated',
+      'visa requirement could not be verified — verify manually',
+    );
+    expect(result.visaStatus?.status).toBe('unknown');
+    expect(result.currentAgent).toBe('escalation.toCoordinator');
+  });
+});
+
+describe('compliance.check — no flight summaries', () => {
+  it('no search row → escalates with explicit reason', async () => {
+    const booking = buildBooking();
+    const h = buildHarness({ search: null });
+    const agent = buildComplianceAgent(h.deps);
+
+    const result = await agent.check(buildState(booking));
+
+    expect(h.transition).toHaveBeenCalledWith(
+      'b123',
+      'Searching',
+      'Escalated',
+      'no search results for compliance',
+    );
+    expect(h.sherpa.checkVisa).not.toHaveBeenCalled();
+    expect(result.currentAgent).toBe('escalation.toCoordinator');
+  });
+
+  it('empty summaries → escalates with same reason', async () => {
+    const booking = buildBooking();
+    const h = buildHarness({ summaries: [] });
+    const agent = buildComplianceAgent(h.deps);
+
+    await agent.check(buildState(booking));
+
+    expect(h.transition).toHaveBeenCalledWith(
+      'b123',
+      'Searching',
+      'Escalated',
+      'no search results for compliance',
+    );
+  });
+});
+
+describe('compliance.handleCoordinatorPriceResponse', () => {
+  it('approve → cancels price job and re-runs visa step (full_visa branch transitions to Visa escalation)', async () => {
+    const booking = buildBooking({ status: 'Price flag — awaiting coordinator' });
+    const h = buildHarness();
+    h.sherpa.checkVisa.mockResolvedValueOnce(buildOutcome({ status: 'full_visa' }));
+    const agent = buildComplianceAgent(h.deps);
+
+    const result = await agent.handleCoordinatorPriceResponse(buildState(booking), 'approve');
+
+    expect(h.jobs.cancelByPrefix).toHaveBeenCalledWith('price:b123');
+    expect(h.transition).toHaveBeenCalledTimes(1);
+    expect(h.transition).toHaveBeenCalledWith(
+      'b123',
+      'Price flag — awaiting coordinator',
+      'Visa escalation',
+      'full visa required',
+    );
+    expect(h.jobs.schedule).toHaveBeenCalledWith(
+      'coordinator-timeout',
+      'visa:b123',
+      48 * 60 * 60 * 1000,
+      expect.objectContaining({ cause: 'visa-timeout' }),
+    );
+    expect(result.currentAgent).toBe('escalation.nudgeCoordinator');
+  });
+
+  it('decline → transitions Cancelled and cancels price job', async () => {
+    const booking = buildBooking({ status: 'Price flag — awaiting coordinator' });
+    const h = buildHarness();
+    const agent = buildComplianceAgent(h.deps);
+
+    const result = await agent.handleCoordinatorPriceResponse(buildState(booking), 'decline');
+
+    expect(h.transition).toHaveBeenCalledWith(
+      'b123',
+      'Price flag — awaiting coordinator',
+      'Cancelled',
+      'coordinator declined price',
+    );
+    expect(h.jobs.cancelByPrefix).toHaveBeenCalledWith('price:b123');
+    expect(h.slack.sendCoordinatorDm).toHaveBeenCalledTimes(1);
+    expect(result.currentAgent).toBe('terminal');
+  });
+
+  it('no-op when status drifted (Awaiting employee)', async () => {
+    const booking = buildBooking({ status: 'Awaiting employee' });
+    const h = buildHarness();
+    const agent = buildComplianceAgent(h.deps);
+
+    const result = await agent.handleCoordinatorPriceResponse(buildState(booking), 'approve');
+
+    expect(h.transition).not.toHaveBeenCalled();
+    expect(h.jobs.cancelByPrefix).not.toHaveBeenCalled();
+    expect(h.sherpa.checkVisa).not.toHaveBeenCalled();
+    expect(result).toEqual({});
+  });
+});
+
+describe('compliance.handleCoordinatorVisaResponse', () => {
+  it('approve → cancels visa job, transitions Awaiting employee', async () => {
+    const booking = buildBooking({ status: 'Visa escalation' });
+    const h = buildHarness();
+    const agent = buildComplianceAgent(h.deps);
+
+    const result = await agent.handleCoordinatorVisaResponse(buildState(booking), 'approve');
+
+    expect(h.jobs.cancelByPrefix).toHaveBeenCalledWith('visa:b123');
+    expect(h.transition).toHaveBeenCalledWith(
+      'b123',
+      'Visa escalation',
+      'Awaiting employee',
+      'coordinator overrode visa',
+    );
+    expect(result.currentAgent).toBe('presentation.send');
+  });
+
+  it('decline → transitions Cancelled and cancels visa job', async () => {
+    const booking = buildBooking({ status: 'Visa escalation' });
+    const h = buildHarness();
+    const agent = buildComplianceAgent(h.deps);
+
+    const result = await agent.handleCoordinatorVisaResponse(buildState(booking), 'decline');
+
+    expect(h.transition).toHaveBeenCalledWith(
+      'b123',
+      'Visa escalation',
+      'Cancelled',
+      'coordinator declined visa',
+    );
+    expect(h.jobs.cancelByPrefix).toHaveBeenCalledWith('visa:b123');
+    expect(h.slack.sendCoordinatorDm).toHaveBeenCalledTimes(1);
+    expect(result.currentAgent).toBe('terminal');
+  });
+
+  it('no-op when status drifted (Searching)', async () => {
+    const booking = buildBooking({ status: 'Searching' });
+    const h = buildHarness();
+    const agent = buildComplianceAgent(h.deps);
+
+    const result = await agent.handleCoordinatorVisaResponse(buildState(booking), 'decline');
+
+    expect(h.transition).not.toHaveBeenCalled();
+    expect(h.jobs.cancelByPrefix).not.toHaveBeenCalled();
+    expect(result).toEqual({});
+  });
+});
+
+describe('compliance.priceTimeoutTick', () => {
+  it('status=Price flag → transitions Escalated with 48h reason, coordinator DM', async () => {
+    const booking = buildBooking({ status: 'Price flag — awaiting coordinator' });
+    const h = buildHarness();
+    const agent = buildComplianceAgent(h.deps);
+
+    const result = await agent.priceTimeoutTick(buildState(booking));
+
+    expect(h.transition).toHaveBeenCalledWith(
+      'b123',
+      'Price flag — awaiting coordinator',
+      'Escalated',
+      '48h coordinator timeout — price',
+    );
+    expect(h.slack.sendCoordinatorDm).toHaveBeenCalledTimes(1);
+    expect(result.currentAgent).toBe('escalation.toCoordinator');
+  });
+
+  it('no-op when status drifted (Awaiting employee)', async () => {
+    const booking = buildBooking({ status: 'Awaiting employee' });
+    const h = buildHarness();
+    const agent = buildComplianceAgent(h.deps);
+
+    const result = await agent.priceTimeoutTick(buildState(booking));
+
+    expect(h.transition).not.toHaveBeenCalled();
+    expect(h.slack.sendCoordinatorDm).not.toHaveBeenCalled();
+    expect(result).toEqual({});
+  });
+});
+
+describe('compliance.visaTimeoutTick', () => {
+  it('status=Visa escalation → transitions Escalated with 48h reason, coordinator DM', async () => {
+    const booking = buildBooking({ status: 'Visa escalation' });
+    const h = buildHarness();
+    const agent = buildComplianceAgent(h.deps);
+
+    const result = await agent.visaTimeoutTick(buildState(booking));
+
+    expect(h.transition).toHaveBeenCalledWith(
+      'b123',
+      'Visa escalation',
+      'Escalated',
+      '48h coordinator timeout — visa',
+    );
+    expect(h.slack.sendCoordinatorDm).toHaveBeenCalledTimes(1);
+    expect(result.currentAgent).toBe('escalation.toCoordinator');
+  });
+
+  it('no-op when status drifted (Searching)', async () => {
+    const booking = buildBooking({ status: 'Searching' });
+    const h = buildHarness();
+    const agent = buildComplianceAgent(h.deps);
+
+    const result = await agent.visaTimeoutTick(buildState(booking));
+
+    expect(h.transition).not.toHaveBeenCalled();
+    expect(h.slack.sendCoordinatorDm).not.toHaveBeenCalled();
+    expect(result).toEqual({});
+  });
+});
+
+describe('compliance — delta-on-reject', () => {
+  it('transition rejection in check re-throws and writes no partial delta', async () => {
+    const booking = buildBooking();
+    const boom = new Error('invalid transition');
+    const h = buildHarness({
+      summaries: [buildSummaryRow('sum1', 's1', 1, 2000)],
+      transitionImpl: async () => {
+        throw boom;
+      },
+    });
+    const agent = buildComplianceAgent(h.deps);
+
+    await expect(agent.check(buildState(booking))).rejects.toBe(boom);
+    expect(h.slack.sendCoordinatorDm).not.toHaveBeenCalled();
+    expect(h.jobs.schedule).not.toHaveBeenCalled();
+  });
+});

@@ -6,6 +6,7 @@ export type OrchestratorNode =
   | 'employeeOutreach.initialDM'
   | 'employeeOutreach.reminder'
   | 'search.search'
+  | 'compliance.check'
   | 'plus1Handler.manualHandoff'
   | 'escalation.toCoordinator'
   | 'escalation.nudgeCoordinator'

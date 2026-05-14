@@ -18,6 +18,11 @@ import {
   type SearchAgent,
   type SearchDeps,
 } from './search/index.js';
+import {
+  buildComplianceAgent,
+  type ComplianceAgent,
+  type ComplianceDeps,
+} from './compliance/index.js';
 
 export type AgentStep<S> = (state: S) => Promise<Partial<S>>;
 
@@ -39,6 +44,7 @@ export type AgentNodes = {
     parseReceipt: AgentStep<BookingState>;
   };
   readonly search: SearchAgent;
+  readonly compliance: ComplianceAgent;
   readonly visa: {
     check: AgentStep<BookingState>;
     escalateIfRequired: AgentStep<BookingState>;
@@ -67,10 +73,19 @@ const noopSearch: SearchAgent = Object.freeze({
   refresh: async () => ({ freshOption: null, priceChanged: false }),
 });
 
+const noopCompliance: ComplianceAgent = Object.freeze({
+  check: async () => ({}),
+  handleCoordinatorPriceResponse: async () => ({}),
+  handleCoordinatorVisaResponse: async () => ({}),
+  priceTimeoutTick: async () => ({}),
+  visaTimeoutTick: async () => ({}),
+});
+
 export type BuildAgentsDeps = Readonly<{
   orchestrator?: OrchestratorDeps;
   confirmation?: ConfirmationDeps;
   search?: SearchDeps;
+  compliance?: ComplianceDeps;
 }>;
 
 export const buildAgentNodes = (
@@ -96,6 +111,7 @@ export const buildAgentNodes = (
     parseReceipt: bind(logger, receipt.parseReceipt),
   },
   search: deps?.search ? buildSearchAgent(deps.search) : noopSearch,
+  compliance: deps?.compliance ? buildComplianceAgent(deps.compliance) : noopCompliance,
   visa: {
     check: bind(logger, visa.check),
     escalateIfRequired: bind(logger, visa.escalateIfRequired),

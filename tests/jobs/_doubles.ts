@@ -97,6 +97,13 @@ const buildAgents = (record: (entry: AgentCall) => void): AgentNodes => {
       search: named('search.search'),
       refresh: async () => ({ freshOption: null, priceChanged: false }),
     },
+    compliance: {
+      check: named('compliance.check'),
+      handleCoordinatorPriceResponse: noopAgent,
+      handleCoordinatorVisaResponse: noopAgent,
+      priceTimeoutTick: noopAgent,
+      visaTimeoutTick: noopAgent,
+    },
     visa: { check: noopAgent, escalateIfRequired: noopAgent },
     purchase: { confirm: noopAgent, markPurchased: noopAgent },
     plus1Handler: { manualHandoff: noopAgent },

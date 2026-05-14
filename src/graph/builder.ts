@@ -21,6 +21,7 @@ export const buildGraph = (deps: GraphDeps) => {
     .addNode('employeeOutreach.initialDM', agents.employeeOutreach.initialDM)
     .addNode('employeeOutreach.reminder', agents.employeeOutreach.reminder)
     .addNode('search.search', agents.search.search)
+    .addNode('compliance.check', agents.compliance.check)
     .addNode('plus1Handler.manualHandoff', agents.plus1Handler.manualHandoff)
     .addNode('escalation.toCoordinator', agents.escalation.toCoordinator)
     .addNode('escalation.nudgeCoordinator', agents.escalation.nudgeCoordinator)
