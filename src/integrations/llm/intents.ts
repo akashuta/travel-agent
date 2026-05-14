@@ -11,3 +11,9 @@ export {
   buildParseOptionChoice,
   type ParseOptionChoice,
 } from './intents/option-choice.js';
+export {
+  buildExtractReceipt,
+  receiptDataSchema,
+  RECEIPT_SYSTEM_PROMPT,
+  type ExtractReceipt,
+} from './intents/receipt.js';

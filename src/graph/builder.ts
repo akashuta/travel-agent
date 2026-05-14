@@ -24,14 +24,14 @@ export const buildGraph = (deps: GraphDeps) => {
     .addNode('compliance.check', agents.compliance.check)
     .addNode('presentation.send', agents.presentation.send)
     .addNode('presentation.awaitReply', passthrough)
-    .addNode('purchase.notifyCoordinator', passthrough)
-    .addNode('purchase.requestReceipt', passthrough)
+    .addNode('purchase.notifyCoordinator', agents.purchase.notifyCoordinator)
+    .addNode('purchase.requestReceipt', agents.purchase.requestReceipt)
+    .addNode('purchase.awaitReceipt', passthrough)
+    .addNode('purchase.awaitReimbursement', passthrough)
     .addNode('plus1Handler.manualHandoff', agents.plus1Handler.manualHandoff)
     .addNode('escalation.toCoordinator', agents.escalation.toCoordinator)
     .addNode('escalation.nudgeCoordinator', agents.escalation.nudgeCoordinator)
     .addNode('visa.escalateIfRequired', agents.visa.escalateIfRequired)
-    .addNode('purchase.confirm', agents.purchase.confirm)
-    .addNode('purchase.markPurchased', agents.purchase.markPurchased)
     .addNode('receipt.reminder', agents.receipt.reminder)
     .addNode('terminal', passthrough)
     .addEdge(START, 'orchestrator')
@@ -39,6 +39,8 @@ export const buildGraph = (deps: GraphDeps) => {
     .addConditionalEdges('search.search', routeAfterAgent)
     .addConditionalEdges('compliance.check', routeAfterAgent)
     .addConditionalEdges('presentation.send', routeAfterAgent)
+    .addConditionalEdges('purchase.notifyCoordinator', routeAfterAgent)
+    .addConditionalEdges('purchase.requestReceipt', routeAfterAgent)
     .addEdge('terminal', END);
 
   return checkpointer ? builder.compile({ checkpointer }) : builder.compile();

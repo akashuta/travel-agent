@@ -16,7 +16,15 @@ const stubAgents = () =>
     receipt: { reminder: async () => ({}), escalation: async () => ({}), parseReceipt: async () => ({}) },
     search: { searchFlights: async () => ({}), priceFlagCheck: async () => ({}) },
     visa: { check: async () => ({}), escalateIfRequired: async () => ({}) },
-    purchase: { confirm: async () => ({}), markPurchased: async () => ({}) },
+    purchase: {
+      notifyCoordinator: async () => ({}),
+      detectPurchased: async () => ({}),
+      requestReceipt: async () => ({}),
+      parseReceipt: async () => ({}),
+      markReimbursed: async () => ({}),
+      receiptReminderTick: async () => ({}),
+      escalateOnReceiptTimeout: async () => ({}),
+    },
     plus1Handler: { manualHandoff: async () => ({}) },
   }) as HandlerDeps['agents'];
 
