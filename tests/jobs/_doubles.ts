@@ -104,6 +104,12 @@ const buildAgents = (record: (entry: AgentCall) => void): AgentNodes => {
       priceTimeoutTick: noopAgent,
       visaTimeoutTick: noopAgent,
     },
+    presentation: {
+      send: named('presentation.send'),
+      handleReply: noopAgent,
+      reminderTick: noopAgent,
+      escalateOnTimeout: noopAgent,
+    },
     visa: { check: noopAgent, escalateIfRequired: noopAgent },
     purchase: { confirm: noopAgent, markPurchased: noopAgent },
     plus1Handler: { manualHandoff: noopAgent },

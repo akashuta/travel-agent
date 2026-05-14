@@ -23,6 +23,12 @@ import {
   type ComplianceAgent,
   type ComplianceDeps,
 } from './compliance/index.js';
+import {
+  buildPresentationAgent,
+  type PresentationAgent,
+  type PresentationDeps,
+  type PresentationReply,
+} from './presentation/index.js';
 
 export type AgentStep<S> = (state: S) => Promise<Partial<S>>;
 
@@ -45,6 +51,7 @@ export type AgentNodes = {
   };
   readonly search: SearchAgent;
   readonly compliance: ComplianceAgent;
+  readonly presentation: PresentationAgent;
   readonly visa: {
     check: AgentStep<BookingState>;
     escalateIfRequired: AgentStep<BookingState>;
@@ -81,11 +88,19 @@ const noopCompliance: ComplianceAgent = Object.freeze({
   visaTimeoutTick: async () => ({}),
 });
 
+const noopPresentation: PresentationAgent = Object.freeze({
+  send: async () => ({}),
+  handleReply: async (_state: BookingState, _reply: PresentationReply) => ({}),
+  reminderTick: async () => ({}),
+  escalateOnTimeout: async () => ({}),
+});
+
 export type BuildAgentsDeps = Readonly<{
   orchestrator?: OrchestratorDeps;
   confirmation?: ConfirmationDeps;
   search?: SearchDeps;
   compliance?: ComplianceDeps;
+  presentation?: PresentationDeps;
 }>;
 
 export const buildAgentNodes = (
@@ -112,6 +127,7 @@ export const buildAgentNodes = (
   },
   search: deps?.search ? buildSearchAgent(deps.search) : noopSearch,
   compliance: deps?.compliance ? buildComplianceAgent(deps.compliance) : noopCompliance,
+  presentation: deps?.presentation ? buildPresentationAgent(deps.presentation) : noopPresentation,
   visa: {
     check: bind(logger, visa.check),
     escalateIfRequired: bind(logger, visa.escalateIfRequired),

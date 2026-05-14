@@ -2,7 +2,7 @@ import { END, START, StateGraph } from '@langchain/langgraph';
 import type { BaseCheckpointSaver } from '@langchain/langgraph';
 import { BookingStateAnnotation } from './state.js';
 import type { BookingState } from './state.js';
-import { route } from './routing.js';
+import { route, routeAfterAgent } from './routing.js';
 import type { AgentNodes } from '../agents/index.js';
 
 export type GraphDeps = Readonly<{
@@ -22,6 +22,10 @@ export const buildGraph = (deps: GraphDeps) => {
     .addNode('employeeOutreach.reminder', agents.employeeOutreach.reminder)
     .addNode('search.search', agents.search.search)
     .addNode('compliance.check', agents.compliance.check)
+    .addNode('presentation.send', agents.presentation.send)
+    .addNode('presentation.awaitReply', passthrough)
+    .addNode('purchase.notifyCoordinator', passthrough)
+    .addNode('purchase.requestReceipt', passthrough)
     .addNode('plus1Handler.manualHandoff', agents.plus1Handler.manualHandoff)
     .addNode('escalation.toCoordinator', agents.escalation.toCoordinator)
     .addNode('escalation.nudgeCoordinator', agents.escalation.nudgeCoordinator)
@@ -32,6 +36,9 @@ export const buildGraph = (deps: GraphDeps) => {
     .addNode('terminal', passthrough)
     .addEdge(START, 'orchestrator')
     .addConditionalEdges('orchestrator', route)
+    .addConditionalEdges('search.search', routeAfterAgent)
+    .addConditionalEdges('compliance.check', routeAfterAgent)
+    .addConditionalEdges('presentation.send', routeAfterAgent)
     .addEdge('terminal', END);
 
   return checkpointer ? builder.compile({ checkpointer }) : builder.compile();

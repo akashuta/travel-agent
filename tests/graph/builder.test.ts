@@ -108,6 +108,73 @@ describe('buildGraph', () => {
     expect(search).toHaveBeenCalledTimes(1);
   });
 
+  it('registers presentation.send and presentation.awaitReply as graph nodes', () => {
+    const agents = buildAgentNodes(silentLogger());
+    const compiled = buildGraph({ agents });
+    expect(Object.keys(compiled.nodes)).toContain('presentation.send');
+    expect(Object.keys(compiled.nodes)).toContain('presentation.awaitReply');
+  });
+
+  it('chains search.search -> compliance.check -> presentation.send via currentAgent', async () => {
+    const search = vi.fn<(s: BookingState) => Promise<Partial<BookingState>>>(
+      async () => ({ currentAgent: 'compliance.check' }),
+    );
+    const check = vi.fn<(s: BookingState) => Promise<Partial<BookingState>>>(
+      async () => ({ currentAgent: 'presentation.send' }),
+    );
+    const send = vi.fn<(s: BookingState) => Promise<Partial<BookingState>>>(
+      async () => ({ currentAgent: 'presentation.awaitReply' }),
+    );
+    const base = buildAgentNodes(silentLogger());
+    const orchestratorHandle: (s: BookingState) => Promise<Partial<BookingState>> = async (s) => ({
+      booking: s.booking,
+      currentAgent: 'search.search',
+    });
+    const agents = {
+      ...base,
+      orchestrator: { handle: orchestratorHandle },
+      search: { ...base.search, search },
+      compliance: { ...base.compliance, check },
+      presentation: { ...base.presentation, send },
+    };
+    const compiled = buildGraph({ agents });
+    const initial: BookingState = {
+      booking: {
+        bookingId: 'bk_chain',
+        employeeId: 'emp_chain',
+        status: 'Searching',
+        departureCity: 'Kyiv',
+        returnCity: null,
+        departureAirports: ['KBP'],
+        returnAirports: [],
+        destination: 'Tel Aviv',
+        dates: { from: '2026-06-01' },
+        baggageOutbound: 'carry-on',
+        baggageReturn: 'none',
+        passportCountry: 'UA',
+        travelingWithPlus1: false,
+        ppApproved: 'yes',
+        selfPurchase: false,
+      },
+      flightOptions: [],
+      selectedOption: null,
+      visaStatus: null,
+      escalationReason: null,
+      receiptData: null,
+      recommendation: null,
+      presentationSentAt: null,
+      reConfirmCycleCount: 0,
+      messages: [],
+      currentAgent: 'orchestrator',
+      retryCount: 0,
+      lastUpdated: '1970-01-01T00:00:00.000Z',
+    };
+    await compiled.invoke(initial);
+    expect(search).toHaveBeenCalledTimes(1);
+    expect(check).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
   it('dispatches Awaiting confirmation status to confirmation.sendInitialDM', async () => {
     const sendInitialDM = vi.fn<(s: BookingState) => Promise<Partial<BookingState>>>(
       async () => ({ currentAgent: 'confirmation.awaitReply' }),
