@@ -1,6 +1,7 @@
 import { Annotation, messagesStateReducer } from '@langchain/langgraph';
 import type { BaseMessage } from '@langchain/core/messages';
 import type { BookingStatus } from '../services/state-machine.js';
+import type { VisaStatus } from '../integrations/sherpa.js';
 
 export type { BookingStatus };
 
@@ -21,6 +22,7 @@ export type VisaCheckResult = {
   required: boolean;
   source: 'sherpa' | 'static-mapping' | 'unknown';
   notes: string | null;
+  status?: VisaStatus;
 };
 
 export type ReceiptData = {
@@ -48,7 +50,7 @@ export type Booking = {
   selfPurchase: boolean;
 };
 
-const replaceScalar = <T>(current: T | null, next: T | null | undefined): T | null =>
+export const replaceScalar = <T>(current: T | null, next: T | null | undefined): T | null =>
   next === undefined ? current : next;
 
 export const BookingStateAnnotation = Annotation.Root({
@@ -75,6 +77,18 @@ export const BookingStateAnnotation = Annotation.Root({
   receiptData: Annotation<ReceiptData | null>({
     reducer: replaceScalar,
     default: () => null,
+  }),
+  recommendation: Annotation<string | null>({
+    reducer: replaceScalar,
+    default: () => null,
+  }),
+  presentationSentAt: Annotation<string | null>({
+    reducer: replaceScalar,
+    default: () => null,
+  }),
+  reConfirmCycleCount: Annotation<number>({
+    reducer: (_c, n) => n,
+    default: () => 0,
   }),
   messages: Annotation<BaseMessage[]>({
     reducer: messagesStateReducer,

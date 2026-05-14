@@ -2,7 +2,7 @@ import { END, START, StateGraph } from '@langchain/langgraph';
 import type { BaseCheckpointSaver } from '@langchain/langgraph';
 import { BookingStateAnnotation } from './state.js';
 import type { BookingState } from './state.js';
-import { route } from './orchestrator.js';
+import { route } from './routing.js';
 import type { AgentNodes } from '../agents/index.js';
 
 export type GraphDeps = Readonly<{
@@ -15,7 +15,7 @@ const passthrough = async (_state: BookingState): Promise<Partial<BookingState>>
 export const buildGraph = (deps: GraphDeps) => {
   const { agents, checkpointer } = deps;
   const builder = new StateGraph(BookingStateAnnotation)
-    .addNode('orchestrator', passthrough)
+    .addNode('orchestrator', agents.orchestrator.handle)
     .addNode('employeeOutreach.initialDM', agents.employeeOutreach.initialDM)
     .addNode('employeeOutreach.reminder', agents.employeeOutreach.reminder)
     .addNode('search.searchFlights', agents.search.searchFlights)

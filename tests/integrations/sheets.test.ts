@@ -4,6 +4,7 @@ import { buildSheetsClient, type SheetsApi } from '../../src/integrations/sheets
 type GetParams = { range: string };
 type AppendParams = { range: string; requestBody: { values: unknown } };
 type BatchUpdateParams = { requestBody: { data: unknown } };
+type UpdateParams = { range: string; valueInputOption: string; requestBody: { values: unknown } };
 
 const buildApi = (
   init: { valuesByRange?: Record<string, readonly (readonly string[])[]> } = {},
@@ -12,6 +13,7 @@ const buildApi = (
   get: ReturnType<typeof vi.fn>;
   append: ReturnType<typeof vi.fn>;
   batchUpdate: ReturnType<typeof vi.fn>;
+  update: ReturnType<typeof vi.fn>;
 } => {
   const valuesByRange = init.valuesByRange ?? {};
   const get = vi.fn(async (params: GetParams) => ({
@@ -19,10 +21,11 @@ const buildApi = (
   }));
   const append = vi.fn(async (_params: AppendParams) => ({ data: {} }));
   const batchUpdate = vi.fn(async (_params: BatchUpdateParams) => ({ data: {} }));
+  const update = vi.fn(async (_params: UpdateParams) => ({ data: {} }));
   const api = {
-    spreadsheets: { values: { get, append, batchUpdate } },
+    spreadsheets: { values: { get, append, batchUpdate, update } },
   } as unknown as SheetsApi;
-  return { api, get, append, batchUpdate };
+  return { api, get, append, batchUpdate, update };
 };
 
 const lastCall = <P>(fn: ReturnType<typeof vi.fn>): P =>
@@ -99,6 +102,25 @@ describe('sheets client', () => {
     await expect(
       client.updateRow(5, { employeeId: 'hacker' } as unknown as Record<string, string>),
     ).rejects.toThrow(/non-writable/);
+    expect(batchUpdate).not.toHaveBeenCalled();
+  });
+
+  it('clearTrigger writes empty string to trigger column', async () => {
+    const { api, update } = buildApi();
+    const client = buildSheetsClient(api, 'sheet-123');
+    await client.clearTrigger(7);
+    expect(update).toHaveBeenCalledTimes(1);
+    const call = lastCall<UpdateParams>(update);
+    expect(call.range).toBe('Bookings!Y7');
+    expect(call.valueInputOption).toBe('RAW');
+    expect(call.requestBody.values).toEqual([['']]);
+  });
+
+  it('clearTrigger bypasses the AGENT_WRITABLE_COLUMNS gate', async () => {
+    const { api, update, batchUpdate } = buildApi();
+    const client = buildSheetsClient(api, 'sheet-123');
+    await expect(client.clearTrigger(9)).resolves.toBeUndefined();
+    expect(update).toHaveBeenCalledTimes(1);
     expect(batchUpdate).not.toHaveBeenCalled();
   });
 

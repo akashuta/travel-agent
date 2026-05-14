@@ -1,0 +1,135 @@
+import type { Job, Queue } from 'bullmq';
+import type { Logger } from '../utils/logger.js';
+import type {
+  DuffelPort,
+  GmailPort,
+  JobsPort,
+  LlmPort,
+  Ports,
+  SheetsPort,
+  SherpaPort,
+  SlackPort,
+} from './ports.js';
+import type { SlackApp } from '../slack/app.js';
+import { openDm, sendBlocks, sendEscalation } from './slack.js';
+import type { DuffelClient } from './duffel.js';
+import type { SheetsClient } from './sheets.js';
+import type { GmailClient } from './gmail.js';
+import type { VisaChecker } from './sherpa.js';
+import type { LlmClients } from './llm.js';
+import type { Queues } from '../jobs/types.js';
+import { ALL_MAIN_QUEUES, type MainQueueName } from '../jobs/queue-names.js';
+
+export type SlackWireDeps = Readonly<{
+  app: SlackApp;
+  logger: Logger;
+  coordinatorChannelId: string;
+}>;
+
+export type BuildPortsDeps = Readonly<{
+  slack: SlackWireDeps;
+  duffel: DuffelClient;
+  sheets: SheetsClient;
+  gmail: GmailClient;
+  sherpa: VisaChecker;
+  queues: Queues;
+  llm: LlmClients;
+  logger: Logger;
+}>;
+
+export const buildSlackPort = (deps: SlackWireDeps): SlackPort => {
+  const slackDeps = Object.freeze({ app: deps.app, logger: deps.logger });
+  const port: SlackPort = {
+    sendEmployeeDm: async (employeeSlackId, blocks, fallbackText) => {
+      const channel = await openDm(slackDeps, employeeSlackId);
+      return sendBlocks(slackDeps, channel, blocks, fallbackText);
+    },
+    sendCoordinatorDm: async (blocks, fallbackText) =>
+      sendBlocks(slackDeps, deps.coordinatorChannelId, blocks, fallbackText),
+    sendEscalation: async (target, bookingId, reason, context) =>
+      sendEscalation(slackDeps, target, bookingId, reason, context),
+  };
+  return Object.freeze(port);
+};
+
+export const buildDuffelPort = (client: DuffelClient): DuffelPort => {
+  const port: DuffelPort = {
+    searchFlights: (params) => client.searchFlights(params),
+  };
+  return Object.freeze(port);
+};
+
+export const buildSheetsPort = (client: SheetsClient): SheetsPort => {
+  const port: SheetsPort = {
+    updateRow: (rowNumber, fields) => client.updateRow(rowNumber, fields),
+    clearTrigger: (rowNumber) => client.clearTrigger(rowNumber),
+    appendAuditLog: (entry) => client.appendAuditLog(entry),
+    findRowByEmployeeId: (employeeId) => client.findRowByEmployeeId(employeeId),
+  };
+  return Object.freeze(port);
+};
+
+export const buildGmailPort = (client: GmailClient): GmailPort => {
+  const port: GmailPort = {
+    sendConfirmation: (to, details) => client.sendConfirmation(to, details),
+  };
+  return Object.freeze(port);
+};
+
+export const buildSherpaPort = (checker: VisaChecker): SherpaPort => {
+  const port: SherpaPort = {
+    checkVisa: (passport, destination, transits) =>
+      checker.checkVisa(passport, destination, transits),
+  };
+  return Object.freeze(port);
+};
+
+const queueOf = (queues: Queues, name: MainQueueName): Queue =>
+  queues[name] as unknown as Queue;
+
+const removeMatching = async (queue: Queue, prefix: string): Promise<void> => {
+  const jobs = (await queue.getJobs(['delayed', 'waiting', 'active'])) as readonly Job[];
+  const matching = jobs.filter((job) => (job.id ?? '').startsWith(prefix));
+  await Promise.all(matching.map((job) => job.remove()));
+};
+
+export const buildJobsPort = (queues: Queues): JobsPort => {
+  const port: JobsPort = {
+    schedule: async (queue, jobId, delayMs, data) => {
+      await queueOf(queues, queue).add(queue, data, { jobId, delay: delayMs });
+    },
+    cancelByPrefix: async (prefix) => {
+      await Promise.all(
+        ALL_MAIN_QUEUES.map((name) => removeMatching(queueOf(queues, name), prefix)),
+      );
+    },
+  };
+  return Object.freeze(port);
+};
+
+const llmNotImplemented = (method: string): never => {
+  throw new Error(`LLM ${method} not implemented in PR 1`);
+};
+
+export const buildLlmPort = (_clients: LlmClients): LlmPort => {
+  const port: LlmPort = {
+    parseConfirmationIntent: async () => llmNotImplemented('parseConfirmationIntent'),
+    parseOptionChoice: async () => llmNotImplemented('parseOptionChoice'),
+    extractReceipt: async () => llmNotImplemented('extractReceipt'),
+    generateRecommendation: async () => llmNotImplemented('generateRecommendation'),
+  };
+  return Object.freeze(port);
+};
+
+export const buildPorts = (deps: BuildPortsDeps): Ports => {
+  const ports: Ports = {
+    slack: buildSlackPort(deps.slack),
+    duffel: buildDuffelPort(deps.duffel),
+    sheets: buildSheetsPort(deps.sheets),
+    gmail: buildGmailPort(deps.gmail),
+    sherpa: buildSherpaPort(deps.sherpa),
+    jobs: buildJobsPort(deps.queues),
+    llm: buildLlmPort(deps.llm),
+  };
+  return Object.freeze(ports);
+};

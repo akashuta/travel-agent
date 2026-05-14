@@ -72,6 +72,7 @@ const buildAgents = (record: (entry: AgentCall) => void): AgentNodes => {
     return {};
   };
   return {
+    orchestrator: { handle: noopAgent },
     employeeOutreach: {
       initialDM: noopAgent,
       reminder: named('employee.reminder'),
