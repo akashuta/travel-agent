@@ -69,6 +69,36 @@ export const summary = (overrides: Partial<DuffelOptionSummary> = {}): DuffelOpt
   summary: 'Iberia KBP→LIS 7h25m 480 USD',
   searchOfferId: 'off_abc',
   searchOfferExpiresAt: '2026-06-09T09:00:00Z',
+  carryOnIncluded: true,
+  checkedBagsIncluded: true,
+  outboundSegments: [
+    {
+      departIata: 'KBP',
+      arriveIata: 'MAD',
+      departAt: '2026-06-10T09:00:00Z',
+      arriveAt: '2026-06-10T12:30:00Z',
+    },
+    {
+      departIata: 'MAD',
+      arriveIata: 'LIS',
+      departAt: '2026-06-10T15:00:00Z',
+      arriveAt: '2026-06-10T17:25:00Z',
+    },
+  ],
+  returnSegments: [
+    {
+      departIata: 'LIS',
+      arriveIata: 'MAD',
+      departAt: '2026-06-17T18:00:00Z',
+      arriveAt: '2026-06-17T20:00:00Z',
+    },
+    {
+      departIata: 'MAD',
+      arriveIata: 'KBP',
+      departAt: '2026-06-17T21:00:00Z',
+      arriveAt: '2026-06-17T22:30:00Z',
+    },
+  ],
   ...overrides,
 });
 

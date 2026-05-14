@@ -23,6 +23,24 @@ const BASE_SUMMARY: DuffelOptionSummary = {
   summary: 'Iberia MAD-TLV 9h0m 420 USD',
   searchOfferId: 'off_1',
   searchOfferExpiresAt: '2026-06-01T07:00:00Z',
+  carryOnIncluded: true,
+  checkedBagsIncluded: true,
+  outboundSegments: [
+    {
+      departIata: 'MAD',
+      arriveIata: 'TLV',
+      departAt: '2026-06-01T08:00:00Z',
+      arriveAt: '2026-06-01T17:00:00Z',
+    },
+  ],
+  returnSegments: [
+    {
+      departIata: 'TLV',
+      arriveIata: 'MAD',
+      departAt: '2026-06-08T08:00:00Z',
+      arriveAt: '2026-06-08T17:00:00Z',
+    },
+  ],
 };
 
 const sampleSummary = (overrides: Partial<DuffelOptionSummary> = {}): DuffelOptionSummary => ({

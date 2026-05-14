@@ -1,5 +1,8 @@
 import type { BaggageType, Booking as StateBooking } from '../../graph/state.js';
-import type { DuffelOptionSummary } from '../../integrations/duffel-mapper.js';
+import type {
+  DuffelOptionSummary,
+  DuffelSegmentSummary,
+} from '../../integrations/duffel-mapper.js';
 
 const MAX_STOPS = 1;
 
@@ -7,9 +10,10 @@ const matchesBaggageOutbound = (
   summary: DuffelOptionSummary,
   required: BaggageType,
 ): boolean => {
-  void summary;
-  void required;
-  return true;
+  if (required === 'none') return true;
+  if (required === 'carry-on') return summary.carryOnIncluded;
+  if (required === 'checked') return summary.checkedBagsIncluded;
+  return false;
 };
 
 const matchesBaggageReturn = (
@@ -18,9 +22,16 @@ const matchesBaggageReturn = (
   hasReturn: boolean,
 ): boolean => {
   if (!hasReturn) return true;
-  void summary;
-  void required;
-  return true;
+  return matchesBaggageOutbound(summary, required);
+};
+
+const noAirportChangeOnStopover = (
+  segments: readonly DuffelSegmentSummary[],
+): boolean => {
+  if (segments.length <= 1) return true;
+  return segments.every(
+    (seg, i) => i === 0 || segments[i - 1]!.arriveIata === seg.departIata,
+  );
 };
 
 const isAfterOrEqual = (a: string, b: string): boolean => {
@@ -59,6 +70,8 @@ export const filterSummaries = (
     if (!matchesBaggageOutbound(s, booking.baggageOutbound)) return false;
     const hasReturn = Boolean(booking.dates.return);
     if (!matchesBaggageReturn(s, booking.baggageReturn, hasReturn)) return false;
+    if (!noAirportChangeOnStopover(s.outboundSegments)) return false;
+    if (hasReturn && !noAirportChangeOnStopover(s.returnSegments)) return false;
     if (!passesTimeConstraints(s, booking)) return false;
     return true;
   });

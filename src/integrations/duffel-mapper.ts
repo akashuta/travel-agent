@@ -16,13 +16,30 @@ export type DuffelSliceLite = Readonly<{
   segments: ReadonlyArray<DuffelSegmentLite>;
 }>;
 
+export type DuffelPassengerBaggageLite = Readonly<{
+  type: 'carry_on' | 'checked';
+  quantity: number;
+}>;
+
+export type DuffelPassengerLite = Readonly<{
+  baggages?: ReadonlyArray<DuffelPassengerBaggageLite>;
+}>;
+
 export type DuffelOfferLite = Readonly<{
   id: string;
   total_amount: string;
   total_currency: string;
   owner?: { iata_code?: string; name?: string };
   slices: ReadonlyArray<DuffelSliceLite>;
+  passengers?: ReadonlyArray<DuffelPassengerLite>;
   expires_at?: string;
+}>;
+
+export type DuffelSegmentSummary = Readonly<{
+  departIata: string;
+  arriveIata: string;
+  departAt: string;
+  arriveAt: string;
 }>;
 
 export type DuffelOptionSummary = Readonly<{
@@ -43,6 +60,10 @@ export type DuffelOptionSummary = Readonly<{
   summary: string;
   searchOfferId: string;
   searchOfferExpiresAt: string | null;
+  carryOnIncluded: boolean;
+  checkedBagsIncluded: boolean;
+  outboundSegments: readonly DuffelSegmentSummary[];
+  returnSegments: readonly DuffelSegmentSummary[];
 }>;
 
 const ISO_DURATION = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:\d+S)?)?$/;
@@ -101,6 +122,18 @@ const operatingCarriers = (slices: ReadonlyArray<DuffelSliceLite>): readonly str
   return deduped.map((n) => sanitizeText(n, 64));
 };
 
+const summariseSegment = (s: DuffelSegmentLite): DuffelSegmentSummary => ({
+  departIata: sanitizeText(s.origin.iata_code, 8),
+  arriveIata: sanitizeText(s.destination.iata_code, 8),
+  departAt: s.departing_at,
+  arriveAt: s.arriving_at,
+});
+
+const summariseSegments = (
+  slice: DuffelSliceLite | undefined,
+): readonly DuffelSegmentSummary[] =>
+  slice ? slice.segments.map(summariseSegment) : [];
+
 export const toSummary = (offer: DuffelOfferLite): DuffelOptionSummary => {
   const outbound = offer.slices[0];
   const inbound = offer.slices.length > 1 ? offer.slices[offer.slices.length - 1] : undefined;
@@ -108,6 +141,9 @@ export const toSummary = (offer: DuffelOfferLite): DuffelOptionSummary => {
   const inboundPoints = inbound ? sliceEndpoints(inbound) : { departure: null, arrival: null };
   const minutes = totalMinutes(offer.slices);
   const route = formatRoute(offer.slices);
+  const baggages = offer.passengers?.[0]?.baggages ?? [];
+  const carryOnIncluded = baggages.some((b) => b.type === 'carry_on' && b.quantity > 0);
+  const checkedBagsIncluded = baggages.some((b) => b.type === 'checked' && b.quantity > 0);
   return Object.freeze({
     carrierIata: sanitizeText(offer.owner?.iata_code ?? '', 8),
     carrierName: offer.owner?.name ? sanitizeText(offer.owner.name, 64) : null,
@@ -126,6 +162,10 @@ export const toSummary = (offer: DuffelOfferLite): DuffelOptionSummary => {
     summary: formatSummary(offer, route, minutes),
     searchOfferId: sanitizeText(offer.id, 64),
     searchOfferExpiresAt: offer.expires_at ?? null,
+    carryOnIncluded,
+    checkedBagsIncluded,
+    outboundSegments: summariseSegments(outbound),
+    returnSegments: summariseSegments(inbound),
   });
 };
 
