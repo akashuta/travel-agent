@@ -17,3 +17,9 @@ export {
   RECEIPT_SYSTEM_PROMPT,
   type ExtractReceipt,
 } from './intents/receipt.js';
+export {
+  buildNormalizeVisaRow,
+  normalizedRowSchema,
+  VISA_NORMALIZE_SYSTEM_PROMPT,
+  type NormalizeVisaRow,
+} from './intents/visa-rule.js';
