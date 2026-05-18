@@ -1,0 +1,37 @@
+groups:
+  schengen:
+    members: [AT, BE, BG, CH, CY, CZ, DE, DK, EE, ES, FI, FR, GR, HR, HU, IS, IT, LI, LT, LU, LV, MT, NL, NO, PL, PT, RO, SE, SI, SK]
+    intra_rule:
+      requirement: visa_free
+      max_stay_days: null
+      notes: "Schengen freedom of movement"
+  eu:
+    members: [AT, BE, BG, CY, CZ, DE, DK, EE, ES, FI, FR, GR, HR, HU, IE, IT, LT, LU, LV, MT, NL, PL, PT, RO, SE, SI, SK]
+    intra_rule:
+      requirement: visa_free
+      max_stay_days: null
+  eaeu:
+    members: [AM, BY, KG, KZ, RU]
+    intra_rule:
+      requirement: visa_free
+      max_stay_days: null
+  ecowas:
+    members: [BJ, BF, CV, CI, GM, GH, GN, GW, LR, ML, NE, NG, SN, SL, TG]
+    intra_rule:
+      requirement: visa_free
+      max_stay_days: 90
+  mercosur:
+    members: [AR, BO, BR, CL, CO, EC, PY, PE, UY]
+    intra_rule:
+      requirement: visa_free
+      max_stay_days: 90
+  gcc:
+    members: [BH, KW, OM, QA, SA, AE]
+    intra_rule:
+      requirement: visa_free
+      max_stay_days: null
+  asean:
+    members: [BN, KH, ID, LA, MY, MM, PH, SG, TH, VN]
+    intra_rule:
+      requirement: visa_free
+      max_stay_days: 30
