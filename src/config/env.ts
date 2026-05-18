@@ -63,6 +63,7 @@ const base = z.object({
   RECEIPT_ESCALATION_DELAY_MS: positiveIntFromString(48 * HOUR_MS),
   JOB_BACKOFF_BASE_MS: positiveIntFromString(60_000),
   JOB_MAX_ATTEMPTS: positiveIntFromString(3),
+  VISA_REFRESH_NOTIFY_CHANNEL: z.string().min(1).optional(),
 });
 
 const envSchema = base;
