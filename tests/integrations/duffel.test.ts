@@ -32,6 +32,14 @@ const makeOffer = (overrides: Partial<DuffelOfferLite> = {}): DuffelOfferLite =>
       ],
     },
   ],
+  passengers: [
+    {
+      baggages: [
+        { type: 'carry_on', quantity: 1 },
+        { type: 'checked', quantity: 1 },
+      ],
+    },
+  ],
   expires_at: '2026-06-15T10:00:00Z',
   ...overrides,
 });
@@ -158,6 +166,137 @@ describe('duffel-mapper', () => {
     );
     const ranked = rankSummaries([expensive, cheapButLong, cheap], 3);
     expect(ranked.map((r) => r.searchOfferId)).toEqual(['a', 'c', 'b']);
+  });
+
+  it('toSummary populates outboundSegments from outbound slice', () => {
+    const offer = makeOffer({
+      slices: [
+        {
+          origin: { iata_code: 'LHR' },
+          destination: { iata_code: 'JFK' },
+          duration: 'PT10H',
+          segments: [
+            {
+              departing_at: '2026-06-15T09:00:00Z',
+              arriving_at: '2026-06-15T13:00:00Z',
+              origin: { iata_code: 'LHR' },
+              destination: { iata_code: 'CDG' },
+              marketing_carrier: { iata_code: 'AF', name: 'Air France' },
+            },
+            {
+              departing_at: '2026-06-15T15:00:00Z',
+              arriving_at: '2026-06-15T19:00:00Z',
+              origin: { iata_code: 'CDG' },
+              destination: { iata_code: 'JFK' },
+              marketing_carrier: { iata_code: 'AF', name: 'Air France' },
+            },
+          ],
+        },
+      ],
+    });
+    const s = toSummary(offer);
+    expect(s.outboundSegments).toHaveLength(2);
+    expect(s.outboundSegments[0]).toEqual({
+      departIata: 'LHR',
+      arriveIata: 'CDG',
+      departAt: '2026-06-15T09:00:00Z',
+      arriveAt: '2026-06-15T13:00:00Z',
+    });
+    expect(s.outboundSegments[1]?.departIata).toBe('CDG');
+    expect(s.outboundSegments[1]?.arriveIata).toBe('JFK');
+  });
+
+  it('toSummary populates returnSegments from return slice', () => {
+    const offer = makeOffer({
+      slices: [
+        {
+          origin: { iata_code: 'LHR' },
+          destination: { iata_code: 'JFK' },
+          duration: 'PT8H',
+          segments: [
+            {
+              departing_at: '2026-06-15T09:00:00Z',
+              arriving_at: '2026-06-15T17:00:00Z',
+              origin: { iata_code: 'LHR' },
+              destination: { iata_code: 'JFK' },
+              marketing_carrier: { iata_code: 'BA', name: 'British Airways' },
+            },
+          ],
+        },
+        {
+          origin: { iata_code: 'JFK' },
+          destination: { iata_code: 'LHR' },
+          duration: 'PT8H',
+          segments: [
+            {
+              departing_at: '2026-06-22T18:00:00Z',
+              arriving_at: '2026-06-23T02:00:00Z',
+              origin: { iata_code: 'JFK' },
+              destination: { iata_code: 'LHR' },
+              marketing_carrier: { iata_code: 'BA', name: 'British Airways' },
+            },
+          ],
+        },
+      ],
+    });
+    const s = toSummary(offer);
+    expect(s.outboundSegments).toHaveLength(1);
+    expect(s.returnSegments).toHaveLength(1);
+    expect(s.returnSegments[0]).toEqual({
+      departIata: 'JFK',
+      arriveIata: 'LHR',
+      departAt: '2026-06-22T18:00:00Z',
+      arriveAt: '2026-06-23T02:00:00Z',
+    });
+  });
+
+  it('toSummary one-way offer has empty returnSegments', () => {
+    const s = toSummary(makeOffer());
+    expect(s.outboundSegments).toHaveLength(1);
+    expect(s.returnSegments).toEqual([]);
+  });
+
+  it('toSummary carryOnIncluded=true when passenger has carry_on quantity > 0', () => {
+    const s = toSummary(
+      makeOffer({
+        passengers: [{ baggages: [{ type: 'carry_on', quantity: 1 }] }],
+      }),
+    );
+    expect(s.carryOnIncluded).toBe(true);
+    expect(s.checkedBagsIncluded).toBe(false);
+  });
+
+  it('toSummary checkedBagsIncluded=true when passenger has checked quantity > 0', () => {
+    const s = toSummary(
+      makeOffer({
+        passengers: [{ baggages: [{ type: 'checked', quantity: 2 }] }],
+      }),
+    );
+    expect(s.checkedBagsIncluded).toBe(true);
+    expect(s.carryOnIncluded).toBe(false);
+  });
+
+  it('toSummary carryOnIncluded=false when no passengers field', () => {
+    const s = toSummary(makeOffer({ passengers: undefined }));
+    expect(s.carryOnIncluded).toBe(false);
+    expect(s.checkedBagsIncluded).toBe(false);
+  });
+
+  it('toSummary carryOnIncluded=false when baggage quantity is 0', () => {
+    const s = toSummary(
+      makeOffer({
+        passengers: [
+          {
+            baggages: [
+              { type: 'carry_on', quantity: 0 },
+              { type: 'checked', quantity: 0 },
+            ],
+          },
+        ],
+      }),
+    );
+    expect(s.carryOnIncluded).toBe(false);
+    expect(s.checkedBagsIncluded).toBe(false);
   });
 });
 
