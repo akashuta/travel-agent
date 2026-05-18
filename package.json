@@ -15,7 +15,8 @@
     "test": "vitest",
     "test:run": "vitest run",
     "lint": "eslint .",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "visa:verify": "tsx src/cli/visa-verify.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "0.96.0",
