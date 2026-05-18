@@ -1,0 +1,11 @@
+groups:
+  group_a:
+    members: [XA, XB]
+    intra_rule:
+      requirement: visa_free
+      max_stay_days: 90
+  group_b:
+    members: [XA, XB]
+    intra_rule:
+      requirement: e_visa
+      max_stay_days: 30
