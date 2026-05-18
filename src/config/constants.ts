@@ -26,7 +26,6 @@ export const LOG_REDACT_PATHS: readonly string[] = [
   '*.SLACK_APP_TOKEN',
   '*.SLACK_SIGNING_SECRET',
   '*.DUFFEL_API_KEY',
-  '*.SHERPA_API_KEY',
   '*.REDIS_URL',
   'headers.authorization',
   'headers.cookie',

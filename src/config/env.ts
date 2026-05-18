@@ -44,8 +44,6 @@ const base = z.object({
   SLACK_APP_TOKEN: z.string().min(1),
   SLACK_SIGNING_SECRET: z.string().min(1),
   DUFFEL_API_KEY: z.string().min(1),
-  SHERPA_API_KEY: z.string().min(1).optional(),
-  SHERPA_ENABLED: boolFromString(false),
   GOOGLE_SERVICE_ACCOUNT_JSON: z.string().min(1).transform(decodeServiceAccount),
   GOOGLE_SHEET_ID: z.string().min(1),
   GMAIL_SERVICE_ACCOUNT_JSON: z.string().min(1).transform(decodeServiceAccount),
@@ -67,15 +65,7 @@ const base = z.object({
   JOB_MAX_ATTEMPTS: positiveIntFromString(3),
 });
 
-const envSchema = base.superRefine((value, ctx) => {
-  if (value.SHERPA_ENABLED && !value.SHERPA_API_KEY) {
-    ctx.addIssue({
-      code: 'custom',
-      message: 'SHERPA_API_KEY is required when SHERPA_ENABLED=true',
-      path: ['SHERPA_API_KEY'],
-    });
-  }
-});
+const envSchema = base;
 
 export type Env = Readonly<z.infer<typeof envSchema>>;
 

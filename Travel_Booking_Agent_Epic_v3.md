@@ -461,6 +461,7 @@ Implement observability: structured logging, LangSmith trace dashboard, health m
 
 **Type:** Task
 **Priority:** High
+**Status:** Superseded by TBA-32–35 (see `docs/specs/2026-05-18-visa-rules-dataset.md`). The static JSON fallback (`src/config/visa-requirements.json`) and the Sherpa SDK client have been removed; `checkVisa()` now reads from the SQLite-backed `visa_rules` / `transit_rules` tables populated by the Wikipedia ingestion pipeline.
 
 ### Description
 

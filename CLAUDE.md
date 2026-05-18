@@ -21,18 +21,18 @@ Internal multi-agent service that automates flight bookings for team offsites. T
 2. **No passport data beyond ISO country code.** Only `passport_country` ("UA", "IL") is allowed.
 3. **All booking-status changes go through `src/services/state-machine.ts`.** Never `UPDATE bookings SET status = …` directly. The module validates transitions, writes audit, syncs Sheets.
 4. **Duffel offers expire in 15–30 min.** Store search params + option summaries in SQLite. Re-search at confirmation time; never reuse a cached offer ID.
-5. **External API content is untrusted.** Sanitize Duffel/Sherpa responses via `src/utils/sanitize.ts`. Wrap in XML boundary tags before any LLM call.
+5. **External API content is untrusted.** Sanitize Duffel responses via `src/utils/sanitize.ts`. Wrap in XML boundary tags before any LLM call.
 
 ## Where things live
 | Path | What |
 |---|---|
 | `src/agents/` | LangGraph agent nodes (pure functions) |
 | `src/graph/` | StateGraph builder, state annotation, SQLite checkpointer |
-| `src/integrations/` | Duffel, Sherpa, Slack, Gmail, Sheets, LLM |
+| `src/integrations/` | Duffel, Slack, Gmail, Sheets, LLM, visa lookup |
 | `src/db/` | Schema, migrations, query helpers |
 | `src/jobs/` | BullMQ queues, workers, schedulers |
-| `src/services/` | `state-machine`, `airport-resolver`, `audit` |
-| `src/config/` | env (zod), constants, airports, visa fallback |
+| `src/services/` | `state-machine`, `airport-resolver`, `audit`, `visa-ingest` |
+| `src/config/` | env (zod), constants, airports, visa groups |
 | `tests/` | `agents/`, `integrations/`, `e2e/` |
 | `docs/specs/` | Design docs |
 | `docs/plans/` | Implementation plans |
