@@ -8,6 +8,8 @@ import { PRICE_THRESHOLD_USD } from '../../config/constants.js';
 import { QUEUE } from '../../jobs/queue-names.js';
 import { NODE, requireBooking, type ComplianceDeps } from './index.js';
 import { toVisaCheckResult } from './visa-status.js';
+import { buildEmployeeVisaBlocks } from './employee-visa.js';
+import { buildCoordinatorVisaBlocks } from './coordinator-visa.js';
 
 const TIMEOUT_MS = 48 * 60 * 60 * 1000;
 
@@ -20,19 +22,6 @@ const coordinatorPriceBlocks = (
     text: {
       type: 'mrkdwn',
       text: `*Price flag* — booking \`${b.bookingId}\` (employee \`${b.employeeId}\`)\n• Route: *${b.departureCity}* → *${b.destination}*\n• Dates: ${b.dates.from}${b.dates.return ? ` / ${b.dates.return}` : ''}\n• Cheapest: *$${priceUsd}* (over $${PRICE_THRESHOLD_USD})`,
-    },
-  },
-];
-
-const coordinatorVisaBlocks = (
-  b: StateBooking,
-  outcome: VisaCheckOutcome,
-): readonly Readonly<Record<string, unknown>>[] => [
-  {
-    type: 'section',
-    text: {
-      type: 'mrkdwn',
-      text: `*Visa required* — booking \`${b.bookingId}\` (employee \`${b.employeeId}\`)\n• Passport: *${b.passportCountry}* → *${b.destination}*\n• Requirement: *${outcome.requirement}*${outcome.notes ? `\n• Notes: ${outcome.notes}` : ''}${outcome.sourceUrl ? `\n• Source: ${outcome.sourceUrl}` : ''}`,
     },
   },
 ];
@@ -73,6 +62,18 @@ const enqueueCoordinatorTimeout = async (
 const requiresEscalation = (outcome: VisaCheckOutcome): boolean =>
   outcome.requirement === 'visa_required' || outcome.requirement === 'no_entry';
 
+const notifyEmployeeOfVisa = async (
+  deps: ComplianceDeps,
+  b: StateBooking,
+  outcome: VisaCheckOutcome,
+): Promise<void> => {
+  await deps.slack.sendEmployeeDm(
+    b.employeeId,
+    buildEmployeeVisaBlocks(b, outcome),
+    `Visa info for booking ${b.bookingId}`,
+  );
+};
+
 export const runVisaStep = async (
   deps: ComplianceDeps,
   b: StateBooking,
@@ -96,7 +97,7 @@ export const runVisaStep = async (
       'full visa required',
     );
     await deps.slack.sendCoordinatorDm(
-      coordinatorVisaBlocks(b, outcome),
+      buildCoordinatorVisaBlocks(b, outcome),
       `Visa escalation for booking ${b.bookingId}`,
     );
     await enqueueCoordinatorTimeout(deps, b.bookingId, 'visa');
@@ -108,6 +109,7 @@ export const runVisaStep = async (
     'Awaiting employee',
     'compliance ok',
   );
+  await notifyEmployeeOfVisa(deps, b, outcome);
   return { visaStatus, currentAgent: NODE.toPresentation };
 };
 
