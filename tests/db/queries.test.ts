@@ -28,13 +28,13 @@ describe('insertBooking + getBookingById', () => {
           summary: 'Direct LOT flight',
         },
       ],
-      visaStatus: { required: false, source: 'static-mapping', notes: null },
+      visaStatus: { required: false, source: 'sqlite', notes: null },
     });
     const inserted = insertBooking(db, input);
     expect(inserted.bookingId).toBe(input.bookingId);
     expect(inserted.flightOptions).toHaveLength(1);
     expect(inserted.flightOptions[0]?.carrier).toBe('LOT');
-    expect(inserted.visaStatus?.source).toBe('static-mapping');
+    expect(inserted.visaStatus?.source).toBe('sqlite');
     const reread = getBookingById(db, input.bookingId);
     expect(reread).toEqual(inserted);
   });

@@ -1,7 +1,6 @@
 import { Annotation, messagesStateReducer } from '@langchain/langgraph';
 import type { BaseMessage } from '@langchain/core/messages';
 import type { BookingStatus } from '../services/state-machine.js';
-import type { VisaStatus } from '../integrations/sherpa.js';
 
 export type { BookingStatus };
 
@@ -18,9 +17,11 @@ export type FlightOption = {
   summary: string;
 };
 
+export type VisaStatus = 'no_visa' | 'e_visa' | 'visa_on_arrival' | 'full_visa' | 'unknown';
+
 export type VisaCheckResult = {
   required: boolean;
-  source: 'sherpa' | 'static-mapping' | 'unknown';
+  source: 'sqlite' | 'unknown';
   notes: string | null;
   status?: VisaStatus;
 };

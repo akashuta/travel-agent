@@ -1,129 +1,131 @@
-import { describe, expect, it, vi } from 'vitest';
-import pino from 'pino';
+import { describe, expect, it, onTestFinished } from 'vitest';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { openDatabase, type SqliteDatabase } from '../../src/db/connection.js';
+import { runMigrations } from '../../src/db/migrate.js';
 import {
-  buildVisaChecker,
-  checkStatic,
-  type VisaCheckOutcome,
-} from '../../src/integrations/sherpa.js';
+  insertVisaRule,
+  insertTransitRule,
+  type VisaRuleInput,
+  type TransitRuleInput,
+} from '../../src/db/visa-rules.js';
+import { buildVisaChecker } from '../../src/integrations/sherpa.js';
 
-const silent = (): pino.Logger =>
-  pino({ level: 'silent' }, { write: () => true } as unknown as NodeJS.WritableStream);
-
-describe('checkStatic', () => {
-  it('returns no_visa for direct UA→TR', () => {
-    const r = checkStatic('UA', 'TR');
-    expect(r.status).toBe('no_visa');
-    expect(r.source).toBe('static-mapping');
-    expect(r.details).toBeNull();
+const newDb = (): SqliteDatabase => {
+  const dir = mkdtempSync(join(tmpdir(), 'tba35-sherpa-'));
+  const db = openDatabase(join(dir, 'test.db'));
+  runMigrations(db);
+  onTestFinished(() => {
+    db.close();
+    rmSync(dir, { recursive: true, force: true });
   });
+  return db;
+};
 
-  it('returns unknown for an unmapped route', () => {
-    const r = checkStatic('UA', 'ZZ');
-    expect(r.status).toBe('unknown');
-    expect(r.details).toMatch(/check manually/i);
-  });
-
-  it('takes the most-restrictive status across direct + transit', () => {
-    const r = checkStatic('UA', 'TR', ['US']);
-    expect(r.status).toBe('full_visa');
-  });
-
-  it('resolves airport codes to countries for transit lookups (IST→TR, DXB→AE)', () => {
-    const viaIstanbul = checkStatic('UA', 'TR', ['IST']);
-    expect(viaIstanbul.status).toBe('no_visa');
-    const viaDubai = checkStatic('UA', 'TH', ['DXB']);
-    expect(viaDubai.status).toBe('visa_on_arrival');
-  });
-
-  it('covers more passport countries (DE, GB, PL, GE, AM beyond UA/IL/RU/US)', () => {
-    expect(checkStatic('DE', 'TR').status).toBe('no_visa');
-    expect(checkStatic('GB', 'TR').status).toBe('e_visa');
-    expect(checkStatic('PL', 'IL').status).toBe('no_visa');
-    expect(checkStatic('GE', 'IL').status).toBe('no_visa');
-    expect(checkStatic('AM', 'TR').status).toBe('e_visa');
-  });
-
-  it('normalises country codes to upper case', () => {
-    const r = checkStatic('ua', 'tr');
-    expect(r.passport).toBe('UA');
-    expect(r.destination).toBe('TR');
-  });
+const baseRule = (overrides: Partial<VisaRuleInput>): VisaRuleInput => ({
+  passportCountry: 'UA',
+  destinationCountry: 'TR',
+  requirement: 'visa_free',
+  maxStayDays: 90,
+  passportValidityMonths: 6,
+  returnTicketRequired: false,
+  onwardTravelRequired: false,
+  source: 'wikipedia',
+  sourceUrl: 'https://en.wikipedia.org/wiki/x',
+  notes: null,
+  ...overrides,
 });
 
-describe('buildVisaChecker', () => {
-  it('returns static result when SHERPA_ENABLED=false', async () => {
-    const checker = buildVisaChecker({
-      env: { SHERPA_ENABLED: false },
-      logger: silent(),
-      fetchImpl: vi.fn(),
-    });
-    const r = await checker.checkVisa('UA', 'TH');
-    expect(r.status).toBe('e_visa');
-    expect(r.source).toBe('static-mapping');
-  });
+const baseTransit = (overrides: Partial<TransitRuleInput>): TransitRuleInput => ({
+  passportCountry: 'UA',
+  transitCountry: 'US',
+  transitVisaRequired: false,
+  maxTransitHours: 24,
+  source: 'wikipedia',
+  sourceUrl: null,
+  notes: null,
+  ...overrides,
+});
 
-  it('returns sherpa result when enabled and API succeeds', async () => {
-    const fetchImpl = vi.fn(async () =>
-      new Response(JSON.stringify({ status: 'e_visa', details: 'apply 72h ahead', apply_link: 'https://x' }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      }),
-    );
-    const checker = buildVisaChecker({
-      env: { SHERPA_ENABLED: true, SHERPA_API_KEY: 'k' },
-      logger: silent(),
-      fetchImpl,
-      baseUrl: 'https://api.test',
-    });
-    const r: VisaCheckOutcome = await checker.checkVisa('UA', 'TH');
-    expect(fetchImpl).toHaveBeenCalledTimes(1);
-    expect(r.source).toBe('sherpa');
-    expect(r.status).toBe('e_visa');
-    expect(r.applyLink).toBe('https://x');
-  });
+describe('checkVisa — SQLite-backed', () => {
+  it('returns confidence=human-verified when row.verified_by_human=1', async () => {
+    const db = newDb();
+    insertVisaRule(db, baseRule({ verifiedByHuman: true, requirement: 'visa_free' }));
+    const checker = buildVisaChecker({ db });
 
-  it('falls back to static mapping on Sherpa HTTP error', async () => {
-    const fetchImpl = vi.fn(async () => new Response('', { status: 503 }));
-    const checker = buildVisaChecker({
-      env: { SHERPA_ENABLED: true, SHERPA_API_KEY: 'k' },
-      logger: silent(),
-      fetchImpl,
-      baseUrl: 'https://api.test',
-    });
     const r = await checker.checkVisa('UA', 'TR');
-    expect(r.source).toBe('static-mapping');
-    expect(r.status).toBe('no_visa');
+
+    expect(r.requirement).toBe('visa_free');
+    expect(r.confidence).toBe('human-verified');
+    expect(r.source).toBe('wikipedia');
+    expect(r.sourceUrl).toBe('https://en.wikipedia.org/wiki/x');
   });
 
-  it('falls back when fetch throws', async () => {
-    const fetchImpl = vi.fn(async () => {
-      throw new Error('network');
-    });
-    const checker = buildVisaChecker({
-      env: { SHERPA_ENABLED: true, SHERPA_API_KEY: 'k' },
-      logger: silent(),
-      fetchImpl,
-    });
+  it('returns confidence=auto for safe categories when verified_by_human=0', async () => {
+    const db = newDb();
+    insertVisaRule(db, baseRule({ requirement: 'visa_on_arrival', notes: 'VoA $50' }));
+    const checker = buildVisaChecker({ db });
+
     const r = await checker.checkVisa('UA', 'TR');
-    expect(r.source).toBe('static-mapping');
-    expect(r.status).toBe('no_visa');
+
+    expect(r.requirement).toBe('visa_on_arrival');
+    expect(r.confidence).toBe('auto');
+    expect(r.notes).toBe('VoA $50');
   });
 
-  it('promotes status when transit is more restrictive than Sherpa', async () => {
-    const fetchImpl = vi.fn(async () =>
-      new Response(JSON.stringify({ status: 'no_visa', apply_link: 'https://sherpa' }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      }),
-    );
-    const checker = buildVisaChecker({
-      env: { SHERPA_ENABLED: true, SHERPA_API_KEY: 'k' },
-      logger: silent(),
-      fetchImpl,
-    });
+  it('returns confidence=auto with requirement=visa_required for dangerous categories', async () => {
+    const db = newDb();
+    insertVisaRule(db, baseRule({ requirement: 'visa_required' }));
+    const checker = buildVisaChecker({ db });
+
+    const r = await checker.checkVisa('UA', 'TR');
+
+    expect(r.requirement).toBe('visa_required');
+    expect(r.confidence).toBe('auto');
+  });
+
+  it('returns confidence=unknown when row is missing', async () => {
+    const db = newDb();
+    const checker = buildVisaChecker({ db });
+
+    const r = await checker.checkVisa('UA', 'ZZ');
+
+    expect(r.confidence).toBe('unknown');
+    expect(r.requirement).toBe('visa_required');
+    expect(r.source).toBe('unknown');
+    expect(r.sourceUrl).toBeNull();
+  });
+
+  it('promotes outcome to visa_required when a transit visa is required', async () => {
+    const db = newDb();
+    insertVisaRule(db, baseRule({ requirement: 'visa_free', verifiedByHuman: true }));
+    insertTransitRule(db, baseTransit({ transitVisaRequired: true, transitCountry: 'US' }));
+    const checker = buildVisaChecker({ db });
+
     const r = await checker.checkVisa('UA', 'TR', ['US']);
-    expect(r.status).toBe('full_visa');
-    expect(r.applyLink).toBeNull();
-    expect(r.details).toBeNull();
+
+    expect(r.requirement).toBe('visa_required');
+    expect(r.notes ?? '').toMatch(/transit visa required/i);
+  });
+
+  it('ignores transit rules that are missing', async () => {
+    const db = newDb();
+    insertVisaRule(db, baseRule({ requirement: 'visa_free', verifiedByHuman: true }));
+    const checker = buildVisaChecker({ db });
+
+    const r = await checker.checkVisa('UA', 'TR', ['ZZ']);
+
+    expect(r.requirement).toBe('visa_free');
+  });
+
+  it('normalises country codes to upper case', async () => {
+    const db = newDb();
+    insertVisaRule(db, baseRule({ requirement: 'e_visa' }));
+    const checker = buildVisaChecker({ db });
+
+    const r = await checker.checkVisa('ua', 'tr');
+
+    expect(r.requirement).toBe('e_visa');
   });
 });

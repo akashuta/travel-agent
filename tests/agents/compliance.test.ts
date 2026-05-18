@@ -96,12 +96,11 @@ const buildSummaryRow = (
 
 const buildOutcome = (overrides: Partial<VisaCheckOutcome> = {}): VisaCheckOutcome =>
   Object.freeze({
-    status: 'no_visa',
-    source: 'sherpa',
-    passport: 'UA',
-    destination: 'PT',
-    details: null,
-    applyLink: null,
+    requirement: 'visa_free',
+    notes: null,
+    source: 'wikipedia',
+    sourceUrl: null,
+    confidence: 'auto',
     ...overrides,
   });
 
@@ -229,7 +228,7 @@ describe('compliance.check — price flag', () => {
     const h = buildHarness({
       summaries: [buildSummaryRow('sum1', 's1', 1, 1500)],
     });
-    h.sherpa.checkVisa.mockResolvedValueOnce(buildOutcome({ status: 'no_visa' }));
+    h.sherpa.checkVisa.mockResolvedValueOnce(buildOutcome({ requirement: 'visa_free' }));
     const agent = buildComplianceAgent(h.deps);
 
     await agent.check(buildState(booking));
@@ -246,11 +245,11 @@ describe('compliance.check — price flag', () => {
 });
 
 describe('compliance.check — visa branches', () => {
-  it('no_visa → visaStatus delta required=false, transitions Awaiting employee, no coordinator DM', async () => {
+  it('visa_free → visaStatus delta required=false, transitions Awaiting employee, no coordinator DM', async () => {
     const booking = buildBooking();
     const h = buildHarness();
     h.sherpa.checkVisa.mockResolvedValueOnce(
-      buildOutcome({ status: 'no_visa', source: 'sherpa', details: null, applyLink: null }),
+      buildOutcome({ requirement: 'visa_free', confidence: 'human-verified', source: 'manual:U1' }),
     );
     const agent = buildComplianceAgent(h.deps);
 
@@ -265,20 +264,18 @@ describe('compliance.check — visa branches', () => {
     );
     expect(h.slack.sendCoordinatorDm).not.toHaveBeenCalled();
     expect(result).toEqual({
-      visaStatus: { status: 'no_visa', source: 'sherpa', notes: null, required: false },
+      visaStatus: { status: 'no_visa', source: 'sqlite', notes: null, required: false },
       currentAgent: 'presentation.send',
     });
   });
 
-  it('e_visa → visaStatus required=true (notes carry apply link), transitions Awaiting employee', async () => {
+  it('e_visa → visaStatus required=true, transitions Awaiting employee', async () => {
     const booking = buildBooking();
     const h = buildHarness();
     h.sherpa.checkVisa.mockResolvedValueOnce(
       buildOutcome({
-        status: 'e_visa',
-        source: 'sherpa',
-        details: 'e-visa available online',
-        applyLink: 'https://evisa.example.com',
+        requirement: 'e_visa',
+        notes: 'e-visa available online — Apply: https://evisa.example.com',
       }),
     );
     const agent = buildComplianceAgent(h.deps);
@@ -293,7 +290,7 @@ describe('compliance.check — visa branches', () => {
     );
     expect(result.visaStatus).toEqual({
       status: 'e_visa',
-      source: 'sherpa',
+      source: 'sqlite',
       notes: 'e-visa available online — Apply: https://evisa.example.com',
       required: true,
     });
@@ -304,12 +301,7 @@ describe('compliance.check — visa branches', () => {
     const booking = buildBooking();
     const h = buildHarness();
     h.sherpa.checkVisa.mockResolvedValueOnce(
-      buildOutcome({
-        status: 'visa_on_arrival',
-        source: 'sherpa',
-        details: 'VoA $50',
-        applyLink: null,
-      }),
+      buildOutcome({ requirement: 'visa_on_arrival', notes: 'VoA $50' }),
     );
     const agent = buildComplianceAgent(h.deps);
 
@@ -323,22 +315,17 @@ describe('compliance.check — visa branches', () => {
     );
     expect(result.visaStatus).toEqual({
       status: 'visa_on_arrival',
-      source: 'sherpa',
+      source: 'sqlite',
       notes: 'VoA $50',
       required: true,
     });
   });
 
-  it('full_visa → transitions Visa escalation, DM, schedules 48h visa-timeout, writes visaStatus', async () => {
+  it('visa_required → transitions Visa escalation, DM, schedules 48h visa-timeout, writes visaStatus', async () => {
     const booking = buildBooking();
     const h = buildHarness();
     h.sherpa.checkVisa.mockResolvedValueOnce(
-      buildOutcome({
-        status: 'full_visa',
-        source: 'sherpa',
-        details: 'embassy visit required',
-        applyLink: null,
-      }),
+      buildOutcome({ requirement: 'visa_required', notes: 'embassy visit required' }),
     );
     const agent = buildComplianceAgent(h.deps);
 
@@ -360,19 +347,17 @@ describe('compliance.check — visa branches', () => {
     );
     expect(result.visaStatus).toEqual({
       status: 'full_visa',
-      source: 'sherpa',
+      source: 'sqlite',
       notes: 'embassy visit required',
       required: true,
     });
     expect(result.currentAgent).toBe('escalation.nudgeCoordinator');
   });
 
-  it('full_visa via static-mapping → delta carries source=static-mapping and still escalates', async () => {
+  it('no_entry → transitions Visa escalation', async () => {
     const booking = buildBooking();
     const h = buildHarness();
-    h.sherpa.checkVisa.mockResolvedValueOnce(
-      buildOutcome({ status: 'full_visa', source: 'static-mapping', details: null, applyLink: null }),
-    );
+    h.sherpa.checkVisa.mockResolvedValueOnce(buildOutcome({ requirement: 'no_entry' }));
     const agent = buildComplianceAgent(h.deps);
 
     const result = await agent.check(buildState(booking));
@@ -383,23 +368,18 @@ describe('compliance.check — visa branches', () => {
       'Visa escalation',
       'full visa required',
     );
-    expect(result.visaStatus).toEqual({
-      status: 'full_visa',
-      source: 'static-mapping',
-      notes: null,
-      required: true,
-    });
+    expect(result.visaStatus?.status).toBe('full_visa');
   });
 
-  it('unknown → transitions Escalated with verify-manually reason, writes visaStatus', async () => {
+  it('confidence=unknown → transitions Escalated, writes visaStatus', async () => {
     const booking = buildBooking();
     const h = buildHarness();
     h.sherpa.checkVisa.mockResolvedValueOnce(
       buildOutcome({
-        status: 'unknown',
-        source: 'static-mapping',
-        details: 'Visa requirement could not be verified automatically. Please check manually.',
-        applyLink: null,
+        requirement: 'visa_required',
+        notes: 'no visa rule on record',
+        source: 'unknown',
+        confidence: 'unknown',
       }),
     );
     const agent = buildComplianceAgent(h.deps);
@@ -413,6 +393,7 @@ describe('compliance.check — visa branches', () => {
       'visa requirement could not be verified — verify manually',
     );
     expect(result.visaStatus?.status).toBe('unknown');
+    expect(result.visaStatus?.source).toBe('unknown');
     expect(result.currentAgent).toBe('escalation.toCoordinator');
   });
 });
@@ -455,7 +436,7 @@ describe('compliance.handleCoordinatorPriceResponse', () => {
   it('approve → cancels price job and re-runs visa step (full_visa branch transitions to Visa escalation)', async () => {
     const booking = buildBooking({ status: 'Price flag — awaiting coordinator' });
     const h = buildHarness();
-    h.sherpa.checkVisa.mockResolvedValueOnce(buildOutcome({ status: 'full_visa' }));
+    h.sherpa.checkVisa.mockResolvedValueOnce(buildOutcome({ requirement: 'visa_required' }));
     const agent = buildComplianceAgent(h.deps);
 
     const result = await agent.handleCoordinatorPriceResponse(buildState(booking), 'approve');

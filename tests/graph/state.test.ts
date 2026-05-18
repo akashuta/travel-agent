@@ -54,13 +54,13 @@ describe('VisaCheckResult', () => {
   it('accepts an optional status field', () => {
     const withStatus: VisaCheckResult = {
       required: true,
-      source: 'sherpa',
+      source: 'sqlite',
       notes: null,
       status: 'e_visa',
     };
     const withoutStatus: VisaCheckResult = {
       required: false,
-      source: 'static-mapping',
+      source: 'sqlite',
       notes: null,
     };
     expect(withStatus.status).toBe('e_visa');

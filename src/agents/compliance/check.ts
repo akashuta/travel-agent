@@ -32,7 +32,7 @@ const coordinatorVisaBlocks = (
     type: 'section',
     text: {
       type: 'mrkdwn',
-      text: `*Visa required* — booking \`${b.bookingId}\` (employee \`${b.employeeId}\`)\n• Passport: *${b.passportCountry}* → *${b.destination}*\n• Status: *${outcome.status}*${outcome.details ? `\n• Notes: ${outcome.details}` : ''}${outcome.applyLink ? `\n• Apply: ${outcome.applyLink}` : ''}`,
+      text: `*Visa required* — booking \`${b.bookingId}\` (employee \`${b.employeeId}\`)\n• Passport: *${b.passportCountry}* → *${b.destination}*\n• Requirement: *${outcome.requirement}*${outcome.notes ? `\n• Notes: ${outcome.notes}` : ''}${outcome.sourceUrl ? `\n• Source: ${outcome.sourceUrl}` : ''}`,
     },
   },
 ];
@@ -70,13 +70,25 @@ const enqueueCoordinatorTimeout = async (
   });
 };
 
+const requiresEscalation = (outcome: VisaCheckOutcome): boolean =>
+  outcome.requirement === 'visa_required' || outcome.requirement === 'no_entry';
+
 export const runVisaStep = async (
   deps: ComplianceDeps,
   b: StateBooking,
 ): Promise<Partial<BookingState>> => {
   const outcome = await deps.sherpa.checkVisa(b.passportCountry, b.destination, []);
   const visaStatus: VisaCheckResult = toVisaCheckResult(outcome);
-  if (outcome.status === 'full_visa') {
+  if (outcome.confidence === 'unknown') {
+    await deps.stateMachine.transition(
+      b.bookingId,
+      b.status,
+      'Escalated',
+      'visa requirement could not be verified — verify manually',
+    );
+    return { visaStatus, currentAgent: NODE.escalated };
+  }
+  if (requiresEscalation(outcome)) {
     await deps.stateMachine.transition(
       b.bookingId,
       b.status,
@@ -89,15 +101,6 @@ export const runVisaStep = async (
     );
     await enqueueCoordinatorTimeout(deps, b.bookingId, 'visa');
     return { visaStatus, currentAgent: NODE.awaitCoordinator };
-  }
-  if (outcome.status === 'unknown') {
-    await deps.stateMachine.transition(
-      b.bookingId,
-      b.status,
-      'Escalated',
-      'visa requirement could not be verified — verify manually',
-    );
-    return { visaStatus, currentAgent: NODE.escalated };
   }
   await deps.stateMachine.transition(
     b.bookingId,
