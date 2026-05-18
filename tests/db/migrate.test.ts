@@ -24,6 +24,7 @@ describe('runMigrations', () => {
       '0001_init',
       '0002_llm_parse_attempts',
       '0003_flight_search',
+      '0004_visa_rules',
     ]);
     expect(result.alreadyApplied).toEqual([]);
     const row = db
@@ -43,6 +44,9 @@ describe('runMigrations', () => {
     expect(names).toContain('audit_log');
     expect(names).toContain('config');
     expect(names).toContain('schema_migrations');
+    expect(names).toContain('country_meta');
+    expect(names).toContain('visa_rules');
+    expect(names).toContain('transit_rules');
     const indexes = db
       .prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND sql IS NOT NULL")
       .all() as readonly { name: string }[];
@@ -51,6 +55,8 @@ describe('runMigrations', () => {
     expect(idxNames).toContain('idx_bookings_employee_id');
     expect(idxNames).toContain('idx_audit_log_booking_id');
     expect(idxNames).toContain('idx_audit_log_timestamp');
+    expect(idxNames).toContain('idx_visa_rules_destination');
+    expect(idxNames).toContain('idx_transit_rules_transit');
   });
 
   it('is idempotent on a second run', () => {
@@ -62,6 +68,7 @@ describe('runMigrations', () => {
       '0001_init',
       '0002_llm_parse_attempts',
       '0003_flight_search',
+      '0004_visa_rules',
     ]);
   });
 
