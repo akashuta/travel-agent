@@ -9,8 +9,6 @@ const baseEnv: NodeJS.ProcessEnv = {
   SLACK_APP_TOKEN: 'xapp-test',
   SLACK_SIGNING_SECRET: 'sign-test',
   DUFFEL_API_KEY: 'duffel-test',
-  SHERPA_API_KEY: 'sherpa-test',
-  SHERPA_ENABLED: 'false',
   GOOGLE_SERVICE_ACCOUNT_JSON: Buffer.from(
     JSON.stringify({ client_email: 'svc@example.iam', private_key: 'pk' }),
   ).toString('base64'),
@@ -37,15 +35,8 @@ describe('loadEnv', () => {
     const env = loadEnv(baseEnv);
     expect(env.ANTHROPIC_API_KEY).toBe('sk-ant-test');
     expect(env.PORT).toBe(3000);
-    expect(env.SHERPA_ENABLED).toBe(false);
     expect(env.GOOGLE_SERVICE_ACCOUNT_JSON.client_email).toBe('svc@example.iam');
     expect(env.GMAIL_SERVICE_ACCOUNT_JSON.client_email).toBe('gmail@example.iam');
-  });
-
-  it('requires SHERPA_API_KEY when SHERPA_ENABLED=true', () => {
-    const partial = { ...baseEnv, SHERPA_ENABLED: 'true' };
-    delete partial.SHERPA_API_KEY;
-    expect(() => loadEnv(partial)).toThrow(/SHERPA_API_KEY/);
   });
 
   it('returns a frozen env object', () => {
