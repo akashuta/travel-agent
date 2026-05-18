@@ -1,0 +1,12 @@
+groups:
+  alpha:
+    members: [AA, BB, CC]
+    intra_rule:
+      requirement: visa_free
+      max_stay_days: null
+      notes: "Alpha bloc free movement"
+  beta:
+    members: [DD, EE]
+    intra_rule:
+      requirement: visa_free
+      max_stay_days: 90
