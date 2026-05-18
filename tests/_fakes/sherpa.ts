@@ -3,12 +3,11 @@ import type { VisaCheckOutcome } from '../../src/integrations/sherpa.js';
 import type { SherpaPort } from '../../src/integrations/ports.js';
 
 const defaultOutcome: VisaCheckOutcome = Object.freeze({
-  status: 'unknown',
-  source: 'static-mapping',
-  passport: 'XX',
-  destination: 'YY',
-  details: null,
-  applyLink: null,
+  requirement: 'visa_required',
+  notes: 'no visa rule on record',
+  source: 'unknown',
+  sourceUrl: null,
+  confidence: 'unknown',
 });
 
 export type SherpaFake = Readonly<{

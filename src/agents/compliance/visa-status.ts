@@ -1,17 +1,21 @@
 import type { VisaCheckOutcome } from '../../integrations/sherpa.js';
-import type { VisaCheckResult } from '../../graph/state.js';
+import type { VisaCheckResult, VisaStatus } from '../../graph/state.js';
+import type { VisaRequirement } from '../../db/visa-rules.js';
 
-const buildNotes = (outcome: VisaCheckOutcome): string | null => {
-  const parts: readonly string[] = [
-    outcome.details ?? '',
-    outcome.applyLink ? `Apply: ${outcome.applyLink}` : '',
-  ].filter((s) => s.length > 0);
-  return parts.length === 0 ? null : parts.join(' — ');
-};
+const STATUS_FOR: Readonly<Record<VisaRequirement, VisaStatus>> = Object.freeze({
+  visa_free: 'no_visa',
+  visa_on_arrival: 'visa_on_arrival',
+  e_visa: 'e_visa',
+  visa_required: 'full_visa',
+  no_entry: 'full_visa',
+});
+
+const statusFromOutcome = (outcome: VisaCheckOutcome): VisaStatus =>
+  outcome.confidence === 'unknown' ? 'unknown' : STATUS_FOR[outcome.requirement];
 
 export const toVisaCheckResult = (outcome: VisaCheckOutcome): VisaCheckResult => ({
-  status: outcome.status,
-  source: outcome.source,
-  notes: buildNotes(outcome),
-  required: outcome.status !== 'no_visa',
+  status: statusFromOutcome(outcome),
+  source: outcome.confidence === 'unknown' ? 'unknown' : 'sqlite',
+  notes: outcome.notes,
+  required: outcome.requirement !== 'visa_free',
 });

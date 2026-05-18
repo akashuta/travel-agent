@@ -230,7 +230,7 @@ describe('presentation.send', () => {
   it('sends block-kit DM with recommendation + visa note + different-return-city warning, schedules jobs, returns presentationSentAt', async () => {
     const visa: VisaCheckResult = {
       required: true,
-      source: 'sherpa',
+      source: 'sqlite',
       notes: 'apply at https://visa.example',
       status: 'e_visa',
     };

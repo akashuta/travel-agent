@@ -1,17 +1,18 @@
-import type { Env } from '../config/env.js';
-import type { Logger } from '../utils/logger.js';
-import visaRequirements from '../config/visa-requirements.json' with { type: 'json' };
+import type { SqliteDatabase } from '../db/connection.js';
+import {
+  getTransitRule,
+  getVisaRule,
+  type VisaRequirement,
+} from '../db/visa-rules.js';
 
-export type VisaStatus = 'no_visa' | 'e_visa' | 'visa_on_arrival' | 'full_visa' | 'unknown';
-export type VisaSource = 'sherpa' | 'static-mapping';
+export type VisaConfidence = 'human-verified' | 'auto' | 'unknown';
 
 export type VisaCheckOutcome = Readonly<{
-  status: VisaStatus;
-  source: VisaSource;
-  passport: string;
-  destination: string;
-  details: string | null;
-  applyLink: string | null;
+  requirement: VisaRequirement;
+  notes: string | null;
+  source: string;
+  sourceUrl: string | null;
+  confidence: VisaConfidence;
 }>;
 
 export type VisaChecker = Readonly<{
@@ -22,147 +23,64 @@ export type VisaChecker = Readonly<{
   ) => Promise<VisaCheckOutcome>;
 }>;
 
-type StaticRule = Readonly<{ passport: string; destination: string; result: VisaStatus }>;
-
-type StaticMapping = Readonly<{
-  version: string;
-  rules: readonly StaticRule[];
-  airportToCountry: Readonly<Record<string, string>>;
+export type VisaCheckerDeps = Readonly<{
+  db: SqliteDatabase;
 }>;
 
-const SEVERITY: Readonly<Record<VisaStatus, number>> = Object.freeze({
-  no_visa: 0,
-  e_visa: 1,
-  visa_on_arrival: 2,
-  full_visa: 3,
-  unknown: 4,
+const missingOutcome: VisaCheckOutcome = Object.freeze({
+  requirement: 'visa_required',
+  notes: 'no visa rule on record',
+  source: 'unknown',
+  sourceUrl: null,
+  confidence: 'unknown',
 });
 
-const STATIC: StaticMapping = visaRequirements as unknown as StaticMapping;
-
-const buildRuleIndex = (
-  m: StaticMapping,
-): ReadonlyMap<string, VisaStatus> =>
-  new Map(m.rules.map((r) => [`${r.passport.toUpperCase()}:${r.destination.toUpperCase()}`, r.result]));
-
-const RULE_INDEX = buildRuleIndex(STATIC);
-
-const AIRPORT_INDEX: ReadonlyMap<string, string> = new Map(
-  Object.entries(STATIC.airportToCountry).map(([k, v]) => [k.toUpperCase(), v.toUpperCase()]),
-);
-
-const resolveCountry = (codeOrAirport: string): string => {
-  const upper = codeOrAirport.toUpperCase();
-  return upper.length === 3 ? AIRPORT_INDEX.get(upper) ?? upper : upper;
-};
-
-const ruleFor = (passport: string, destination: string): VisaStatus =>
-  RULE_INDEX.get(`${passport.toUpperCase()}:${resolveCountry(destination)}`) ?? 'unknown';
-
-const maxStatus = (a: VisaStatus, b: VisaStatus): VisaStatus =>
-  SEVERITY[a] >= SEVERITY[b] ? a : b;
-
-export const checkStatic = (
+const baseOutcome = (
+  db: SqliteDatabase,
   passport: string,
   destination: string,
-  transits: readonly string[] = [],
-): VisaCheckOutcome => {
-  const direct = ruleFor(passport, destination);
-  const overall = transits.reduce<VisaStatus>(
-    (acc, hub) => maxStatus(acc, ruleFor(passport, hub)),
-    direct,
-  );
+): VisaCheckOutcome | null => {
+  const row = getVisaRule(db, passport, destination);
+  if (!row) return null;
   return Object.freeze({
-    status: overall,
-    source: 'static-mapping',
-    passport: passport.toUpperCase(),
-    destination: destination.toUpperCase(),
-    details:
-      overall === 'unknown'
-        ? 'Visa requirement could not be verified automatically. Please check manually.'
-        : null,
-    applyLink: null,
+    requirement: row.requirement,
+    notes: row.notes,
+    source: row.source,
+    sourceUrl: row.source_url,
+    confidence: row.verified_by_human === 1 ? 'human-verified' : 'auto',
   });
 };
 
-type SherpaApiResponse = Readonly<{
-  status?: VisaStatus;
-  details?: string;
-  apply_link?: string;
-}>;
-
-const SHERPA_BASE_URL = 'https://requirements-api.sherpa.com/v3';
-
-type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
-
-type SherpaDeps = Readonly<{
-  apiKey: string;
-  fetchImpl: FetchLike;
-  baseUrl: string;
-  logger: Logger;
-}>;
-
-const callSherpa = async (
-  deps: SherpaDeps,
+const blockingTransits = (
+  db: SqliteDatabase,
   passport: string,
-  destination: string,
-): Promise<VisaCheckOutcome | null> => {
-  const url = `${deps.baseUrl}/check?passport=${encodeURIComponent(passport)}&destination=${encodeURIComponent(destination)}`;
-  try {
-    const res = await deps.fetchImpl(url, {
-      headers: { Authorization: `Bearer ${deps.apiKey}`, Accept: 'application/json' },
-    });
-    if (!res.ok) {
-      deps.logger.warn({ event: 'sherpa.http', status: res.status }, 'sherpa non-200');
-      return null;
-    }
-    const body = (await res.json()) as SherpaApiResponse;
-    if (!body.status) return null;
-    return Object.freeze({
-      status: body.status,
-      source: 'sherpa',
-      passport: passport.toUpperCase(),
-      destination: destination.toUpperCase(),
-      details: body.details ?? null,
-      applyLink: body.apply_link ?? null,
-    });
-  } catch (err) {
-    deps.logger.warn(
-      { event: 'sherpa.error', err: err instanceof Error ? err.message : String(err) },
-      'sherpa request failed',
-    );
-    return null;
-  }
-};
+  transits: readonly string[],
+): readonly string[] =>
+  transits.reduce<readonly string[]>((acc, code) => {
+    const row = getTransitRule(db, passport, code);
+    return row && row.transit_visa_required === 1 ? [...acc, code] : acc;
+  }, []);
 
-export type VisaCheckerDeps = Readonly<{
-  env: Pick<Env, 'SHERPA_ENABLED' | 'SHERPA_API_KEY'>;
-  logger: Logger;
-  fetchImpl?: FetchLike;
-  baseUrl?: string;
-}>;
+const promoteForTransits = (
+  outcome: VisaCheckOutcome,
+  blocked: readonly string[],
+): VisaCheckOutcome => {
+  if (blocked.length === 0) return outcome;
+  const transitNote = `transit visa required in ${blocked.join(', ')}`;
+  const notes = outcome.notes ? `${outcome.notes} — ${transitNote}` : transitNote;
+  return Object.freeze({ ...outcome, requirement: 'visa_required', notes });
+};
 
 export const buildVisaChecker = (deps: VisaCheckerDeps): VisaChecker => ({
   checkVisa: async (passport, destination, transits) => {
-    const fallback = checkStatic(passport, destination, transits ?? []);
-    if (!deps.env.SHERPA_ENABLED || !deps.env.SHERPA_API_KEY) return fallback;
-    const sherpa = await callSherpa(
-      {
-        apiKey: deps.env.SHERPA_API_KEY,
-        fetchImpl: deps.fetchImpl ?? fetch,
-        baseUrl: deps.baseUrl ?? SHERPA_BASE_URL,
-        logger: deps.logger,
-      },
-      passport,
-      destination,
+    const p = passport.toUpperCase();
+    const d = destination.toUpperCase();
+    const base = baseOutcome(deps.db, p, d) ?? missingOutcome;
+    const blocked = blockingTransits(
+      deps.db,
+      p,
+      (transits ?? []).map((c) => c.toUpperCase()),
     );
-    if (!sherpa) return fallback;
-    const transitFloor = (transits ?? []).reduce<VisaStatus>(
-      (acc, hub) => maxStatus(acc, ruleFor(passport, hub)),
-      'no_visa',
-    );
-    return maxStatus(sherpa.status, transitFloor) === sherpa.status
-      ? sherpa
-      : Object.freeze({ ...sherpa, status: transitFloor, details: null, applyLink: null });
+    return promoteForTransits(base, blocked);
   },
 });
