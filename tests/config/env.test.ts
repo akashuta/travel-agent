@@ -8,6 +8,7 @@ const baseEnv: NodeJS.ProcessEnv = {
   SLACK_BOT_TOKEN: 'xoxb-test',
   SLACK_APP_TOKEN: 'xapp-test',
   SLACK_SIGNING_SECRET: 'sign-test',
+  SLACK_COORDINATOR_CHANNEL_ID: 'C0COORD123',
   DUFFEL_API_KEY: 'duffel-test',
   GOOGLE_SERVICE_ACCOUNT_JSON: Buffer.from(
     JSON.stringify({ client_email: 'svc@example.iam', private_key: 'pk' }),
@@ -42,5 +43,21 @@ describe('loadEnv', () => {
   it('returns a frozen env object', () => {
     const env = loadEnv(baseEnv);
     expect(Object.isFrozen(env)).toBe(true);
+  });
+
+  it('parses SLACK_COORDINATOR_CHANNEL_ID when present', () => {
+    expect(loadEnv(baseEnv).SLACK_COORDINATOR_CHANNEL_ID).toBe('C0COORD123');
+  });
+
+  it('requires SLACK_COORDINATOR_CHANNEL_ID when SKIP_SLACK is false', () => {
+    const partial = { ...baseEnv };
+    delete partial.SLACK_COORDINATOR_CHANNEL_ID;
+    expect(() => loadEnv(partial)).toThrow(/SLACK_COORDINATOR_CHANNEL_ID/);
+  });
+
+  it('allows missing SLACK_COORDINATOR_CHANNEL_ID when SKIP_SLACK is true', () => {
+    const partial = { ...baseEnv, SKIP_SLACK: 'true' };
+    delete partial.SLACK_COORDINATOR_CHANNEL_ID;
+    expect(loadEnv(partial).SKIP_SLACK).toBe(true);
   });
 });

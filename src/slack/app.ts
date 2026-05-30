@@ -23,7 +23,7 @@ export type SlackHandle = Readonly<{
   stop: () => Promise<unknown>;
 }>;
 
-const noopSlackHandle = (): SlackHandle =>
+export const noopSlackHandle = (): SlackHandle =>
   Object.freeze({
     start: async () => undefined,
     stop: async () => undefined,

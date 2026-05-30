@@ -111,3 +111,19 @@ export const BookingStateAnnotation = Annotation.Root({
 
 export type BookingState = typeof BookingStateAnnotation.State;
 export type BookingStateUpdate = typeof BookingStateAnnotation.Update;
+
+export const initialBookingState = (booking: Booking | null): BookingState => ({
+  booking,
+  flightOptions: [],
+  selectedOption: null,
+  visaStatus: null,
+  escalationReason: null,
+  receiptData: null,
+  recommendation: null,
+  presentationSentAt: null,
+  reConfirmCycleCount: 0,
+  messages: [],
+  currentAgent: 'orchestrator',
+  retryCount: 0,
+  lastUpdated: new Date(0).toISOString(),
+});

@@ -43,6 +43,7 @@ const base = z.object({
   SLACK_BOT_TOKEN: z.string().min(1),
   SLACK_APP_TOKEN: z.string().min(1),
   SLACK_SIGNING_SECRET: z.string().min(1),
+  SLACK_COORDINATOR_CHANNEL_ID: z.string().min(1).optional(),
   DUFFEL_API_KEY: z.string().min(1),
   GOOGLE_SERVICE_ACCOUNT_JSON: z.string().min(1).transform(decodeServiceAccount),
   GOOGLE_SHEET_ID: z.string().min(1),
@@ -67,7 +68,15 @@ const base = z.object({
   VISA_REFRESH_NOTIFY_CHANNEL: z.string().min(1).optional(),
 });
 
-const envSchema = base;
+const envSchema = base.superRefine((value, ctx) => {
+  if (!value.SKIP_SLACK && !value.SLACK_COORDINATOR_CHANNEL_ID) {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'SLACK_COORDINATOR_CHANNEL_ID is required when SKIP_SLACK=false',
+      path: ['SLACK_COORDINATOR_CHANNEL_ID'],
+    });
+  }
+});
 
 export type Env = Readonly<z.infer<typeof envSchema>>;
 
