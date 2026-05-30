@@ -17,3 +17,20 @@ export const buildSlackApp = (env: Env, logger: Logger): SlackApp => {
   logger.info({ event: 'slack-built' }, 'slack bolt app constructed');
   return app;
 };
+
+export type SlackHandle = Readonly<{
+  start: () => Promise<unknown>;
+  stop: () => Promise<unknown>;
+}>;
+
+const noopSlackHandle = (): SlackHandle =>
+  Object.freeze({
+    start: async () => undefined,
+    stop: async () => undefined,
+  });
+
+export const resolveSlackApp = (
+  env: Env,
+  logger: Logger,
+  build: (env: Env, logger: Logger) => SlackApp = buildSlackApp,
+): SlackHandle => (env.SKIP_SLACK ? noopSlackHandle() : build(env, logger));

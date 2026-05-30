@@ -1,6 +1,7 @@
 import type { Job, Queue, Worker } from 'bullmq';
 import type pino from 'pino';
 import type { JobData } from './types.js';
+import { toBullJobId } from './idempotency.js';
 
 export type DlqEntry = Readonly<{
   originalQueue: string;
@@ -31,7 +32,7 @@ export const attachDlq = (
       reason: err.message,
       failedAt: Date.now(),
     };
-    void dlq.add('dead-letter', entry, { jobId: `${worker.name}:${entry.originalJobId}` })
+    void dlq.add('dead-letter', entry, { jobId: toBullJobId(`${worker.name}:${entry.originalJobId}`) })
       .catch((dlqErr: Error) => {
         logger.error(
           { event: 'dlq-write-failed', queue: worker.name, err: dlqErr.message },

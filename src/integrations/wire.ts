@@ -21,6 +21,7 @@ import { buildReceiptLlmClient } from './llm.js';
 import type { Env } from '../config/env.js';
 import type { Queues } from '../jobs/types.js';
 import { ALL_MAIN_QUEUES, type MainQueueName } from '../jobs/queue-names.js';
+import { toBullJobId } from '../jobs/idempotency.js';
 import {
   buildExtractReceipt,
   buildParseConfirmationIntent,
@@ -105,11 +106,12 @@ const removeMatching = async (queue: Queue, prefix: string): Promise<void> => {
 export const buildJobsPort = (queues: Queues): JobsPort => {
   const port: JobsPort = {
     schedule: async (queue, jobId, delayMs, data) => {
-      await queueOf(queues, queue).add(queue, data, { jobId, delay: delayMs });
+      await queueOf(queues, queue).add(queue, data, { jobId: toBullJobId(jobId), delay: delayMs });
     },
     cancelByPrefix: async (prefix) => {
+      const safePrefix = toBullJobId(prefix);
       await Promise.all(
-        ALL_MAIN_QUEUES.map((name) => removeMatching(queueOf(queues, name), prefix)),
+        ALL_MAIN_QUEUES.map((name) => removeMatching(queueOf(queues, name), safePrefix)),
       );
     },
   };

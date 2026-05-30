@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { jobIdFor } from '../../src/jobs/idempotency.js';
+import { jobIdFor, toBullJobId } from '../../src/jobs/idempotency.js';
+
+describe('toBullJobId', () => {
+  it('replaces every colon so BullMQ accepts the custom id', () => {
+    expect(toBullJobId('employee-reminder:bk_1:retry')).toBe('employee-reminder-bk_1-retry');
+    expect(toBullJobId('confirm:bk_1')).toBe('confirm-bk_1');
+  });
+
+  it('leaves colon-free ids untouched and never emits a colon', () => {
+    expect(toBullJobId('bk_1')).toBe('bk_1');
+    expect(toBullJobId('a:b:c')).not.toContain(':');
+  });
+});
 
 describe('jobIdFor', () => {
   it('builds deterministic IDs from queue + bookingId', () => {

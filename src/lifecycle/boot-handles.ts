@@ -1,4 +1,4 @@
-import type { SlackApp } from '../slack/app.js';
+import type { SlackHandle } from '../slack/app.js';
 import type { buildServer } from '../server.js';
 
 export type FastifyHandle = ReturnType<typeof buildServer>;
@@ -13,7 +13,7 @@ export type SchedulerHandle = Readonly<{
 
 export type BootHandles = Readonly<{
   fastify: FastifyHandle;
-  slack: SlackApp;
+  slack: SlackHandle;
   scheduler: SchedulerHandle | null;
   db: DbHandle | null;
 }>;
