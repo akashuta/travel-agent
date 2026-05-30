@@ -5,7 +5,7 @@ import { applyLangSmithEnv, buildLlmClients } from './integrations/llm.js';
 import { buildAgentNodes } from './agents/index.js';
 import { buildGraph } from './graph/builder.js';
 import { buildServer } from './server.js';
-import { buildSlackApp } from './slack/app.js';
+import { resolveSlackApp } from './slack/app.js';
 import { DEFAULT_PORT } from './config/constants.js';
 import type { BootHandles } from './lifecycle/boot-handles.js';
 import { startScheduler } from './jobs/scheduler.js';
@@ -89,12 +89,12 @@ export const boot = async (): Promise<BootHandles> => {
   await fastify.listen({ port: env.PORT ?? DEFAULT_PORT, host: '0.0.0.0' });
   logger.info({ event: 'http-listening', port: env.PORT }, 'fastify listening');
 
-  const slack = buildSlackApp(env, logger);
-  if (!env.SKIP_SLACK) {
+  const slack = resolveSlackApp(env, logger);
+  if (env.SKIP_SLACK) {
+    logger.warn({ event: 'slack-skipped' }, 'SKIP_SLACK=true — slack not constructed');
+  } else {
     await slack.start();
     logger.info({ event: 'slack-started' }, 'slack socket-mode connected');
-  } else {
-    logger.warn({ event: 'slack-skipped' }, 'SKIP_SLACK=true — slack not started');
   }
 
   const scheduler = env.WORKERS_ENABLED

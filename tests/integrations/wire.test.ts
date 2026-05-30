@@ -145,8 +145,8 @@ describe('buildPorts', () => {
   });
 
   it('jobs.cancelByPrefix removes only jobs whose jobId starts with the prefix', async () => {
-    const match = buildFakeJob('confirm:b123:tick');
-    const miss = buildFakeJob('other:b999');
+    const match = buildFakeJob('confirm-b123-tick');
+    const miss = buildFakeJob('other-b999');
     const target = buildQueueStub([match, miss]);
     const queues = Object.fromEntries(
       ALL_MAIN_QUEUES.map((name) => [name, buildQueueStub([])]),
