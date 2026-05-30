@@ -93,11 +93,26 @@ const commit = async (
   return { booking: load(deps, b.bookingId, to), currentAgent: next };
 };
 
+const readTriggerRow = async (
+  deps: OrchestratorDeps,
+  b: Booking,
+): Promise<Awaited<ReturnType<OrchestratorDeps['sheets']['findRowByEmployeeId']>>> => {
+  try {
+    return await deps.sheets.findRowByEmployeeId(b.employeeId);
+  } catch (err: unknown) {
+    deps.logger.warn(
+      { event: 'orchestrator.sheet_read_failed', bookingId: b.bookingId, err: err instanceof Error ? err.message : String(err) },
+      'sheet read failed in orchestrator — treating as no trigger',
+    );
+    return null;
+  }
+};
+
 const handleTrigger = async (
   deps: OrchestratorDeps,
   b: Booking,
 ): Promise<Partial<BookingState> | null> => {
-  const loc = await deps.sheets.findRowByEmployeeId(b.employeeId);
+  const loc = await readTriggerRow(deps, b);
   if (!loc || loc.trigger !== 'start') return null;
   const result = await commit(deps, b, 'Searching', 'manual trigger', 'search.search');
   await deps.sheets.clearTrigger(loc.rowNumber);

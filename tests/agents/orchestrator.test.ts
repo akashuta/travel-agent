@@ -292,4 +292,23 @@ describe('orchestrator', () => {
     expect(harness.sheets.clearTrigger).not.toHaveBeenCalled();
     expect(harness.slack.sendCoordinatorDm).not.toHaveBeenCalled();
   });
+
+  it('tolerates a failing sheet read (missing/unreachable Bookings tab) → routes normally, no throw', async () => {
+    const initial = buildBooking({ status: 'Pending' });
+    const reloaded = buildBooking({ ...initial, status: 'Awaiting confirmation' });
+    const harness = buildHarness({ initial, reloads: [reloaded] });
+    harness.sheets.findRowByEmployeeId.mockRejectedValue(
+      new Error('Unable to parse range: Bookings!A2:AB'),
+    );
+
+    const result = await orchestrator(harness.deps)(buildState(initial));
+
+    expect(harness.transition).toHaveBeenCalledWith(
+      'bk_1',
+      'Pending',
+      'Awaiting confirmation',
+      'auto-route from Pending',
+    );
+    expect(result.currentAgent).toBe('confirmation.sendInitialDM');
+  });
 });
