@@ -24,13 +24,21 @@ const buildAuth = (creds: ServiceAccountJson, sender: string): InstanceType<type
     subject: sender,
   });
 
+const requireGmailCreds = (
+  env: Pick<Env, 'GMAIL_SERVICE_ACCOUNT_JSON' | 'GMAIL_SENDER'>,
+): Readonly<{ creds: ServiceAccountJson; sender: string }> => {
+  if (!env.GMAIL_SERVICE_ACCOUNT_JSON || !env.GMAIL_SENDER) {
+    throw new Error('GMAIL_SERVICE_ACCOUNT_JSON and GMAIL_SENDER are required to build the Gmail client');
+  }
+  return { creds: env.GMAIL_SERVICE_ACCOUNT_JSON, sender: env.GMAIL_SENDER };
+};
+
 export const buildGmailApi = (
   env: Pick<Env, 'GMAIL_SERVICE_ACCOUNT_JSON' | 'GMAIL_SENDER'>,
-): GmailApi =>
-  google.gmail({
-    version: 'v1',
-    auth: buildAuth(env.GMAIL_SERVICE_ACCOUNT_JSON, env.GMAIL_SENDER),
-  });
+): GmailApi => {
+  const { creds, sender } = requireGmailCreds(env);
+  return google.gmail({ version: 'v1', auth: buildAuth(creds, sender) });
+};
 
 type SendDeps = Readonly<{
   api: GmailApi;
@@ -70,8 +78,10 @@ const sendConfirmation =
 export const buildGmailClient = (
   env: Pick<Env, 'GMAIL_SERVICE_ACCOUNT_JSON' | 'GMAIL_SENDER'>,
   logger: Logger,
-): GmailClient =>
-  buildGmailClientWithApi(buildGmailApi(env), env.GMAIL_SENDER, logger);
+): GmailClient => {
+  const { sender } = requireGmailCreds(env);
+  return buildGmailClientWithApi(buildGmailApi(env), sender, logger);
+};
 
 export const buildGmailClientWithApi = (
   api: GmailApi,

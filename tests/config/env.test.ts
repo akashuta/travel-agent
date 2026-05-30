@@ -36,8 +36,33 @@ describe('loadEnv', () => {
     const env = loadEnv(baseEnv);
     expect(env.ANTHROPIC_API_KEY).toBe('sk-ant-test');
     expect(env.PORT).toBe(3000);
-    expect(env.GOOGLE_SERVICE_ACCOUNT_JSON.client_email).toBe('svc@example.iam');
-    expect(env.GMAIL_SERVICE_ACCOUNT_JSON.client_email).toBe('gmail@example.iam');
+    expect(env.GOOGLE_SERVICE_ACCOUNT_JSON?.client_email).toBe('svc@example.iam');
+    expect(env.GMAIL_SERVICE_ACCOUNT_JSON?.client_email).toBe('gmail@example.iam');
+  });
+
+  it('allows missing Google/Gmail vars (Sheets + Gmail are stubbed at boot today)', () => {
+    const partial = { ...baseEnv };
+    delete partial.GOOGLE_SERVICE_ACCOUNT_JSON;
+    delete partial.GOOGLE_SHEET_ID;
+    delete partial.GMAIL_SERVICE_ACCOUNT_JSON;
+    delete partial.GMAIL_SENDER;
+
+    const env = loadEnv(partial);
+
+    expect(env.GOOGLE_SERVICE_ACCOUNT_JSON).toBeUndefined();
+    expect(env.GMAIL_SERVICE_ACCOUNT_JSON).toBeUndefined();
+    expect(env.GOOGLE_SHEET_ID).toBeUndefined();
+    expect(env.GMAIL_SENDER).toBeUndefined();
+  });
+
+  it('still decodes Google/Gmail service-account JSON when provided', () => {
+    const env = loadEnv(baseEnv);
+    expect(env.GOOGLE_SERVICE_ACCOUNT_JSON?.private_key).toBe('pk');
+  });
+
+  it('rejects a malformed Google service-account JSON when provided', () => {
+    const partial = { ...baseEnv, GOOGLE_SERVICE_ACCOUNT_JSON: 'not-base64-json' };
+    expect(() => loadEnv(partial)).toThrow();
   });
 
   it('returns a frozen env object', () => {

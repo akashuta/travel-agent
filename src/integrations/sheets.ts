@@ -53,8 +53,13 @@ const buildAuth = (creds: ServiceAccountJson): InstanceType<typeof google.auth.J
     scopes: [...SHEETS_SCOPES],
   });
 
-export const buildSheetsApi = (env: Pick<Env, 'GOOGLE_SERVICE_ACCOUNT_JSON'>): SheetsApi =>
-  google.sheets({ version: 'v4', auth: buildAuth(env.GOOGLE_SERVICE_ACCOUNT_JSON) });
+export const buildSheetsApi = (env: Pick<Env, 'GOOGLE_SERVICE_ACCOUNT_JSON'>): SheetsApi => {
+  const creds = env.GOOGLE_SERVICE_ACCOUNT_JSON;
+  if (!creds) {
+    throw new Error('GOOGLE_SERVICE_ACCOUNT_JSON is required to build the Sheets client');
+  }
+  return google.sheets({ version: 'v4', auth: buildAuth(creds) });
+};
 
 type SheetsDeps = Readonly<{
   api: SheetsApi;
