@@ -1,0 +1,127 @@
+import { randomUUID } from 'node:crypto';
+import type { Logger } from '../utils/logger.js';
+import type { SqliteDatabase } from '../db/connection.js';
+import type { Ports } from './ports.js';
+import type { BookingStatus } from '../services/state-machine.js';
+import type { BuildAgentsDeps } from '../agents/index.js';
+import type { SearchResolver } from '../agents/search/shared.js';
+import { buildSearchAgent } from '../agents/search/index.js';
+import { getBookingById } from '../db/queries.js';
+import {
+  insertSearch,
+  insertSummaries,
+  getLatestSearch,
+  getSummariesForSearch,
+} from '../db/flight-search.js';
+import {
+  recordParseAttempt,
+  countParseAttempts,
+  findParseAttemptByHash,
+} from '../db/parse-attempts.js';
+
+export type AgentTransition = (
+  bookingId: string,
+  from: BookingStatus,
+  to: BookingStatus,
+  reason?: string,
+) => Promise<void>;
+
+export type AssembleInput = Readonly<{
+  db: SqliteDatabase;
+  ports: Ports;
+  transition: AgentTransition;
+  resolver: SearchResolver;
+  ids: Readonly<{ newId: () => string }>;
+  clock: Readonly<{ nowIso: () => string }>;
+  logger: Logger;
+}>;
+
+export const buildIds = (): Readonly<{ newId: () => string }> =>
+  Object.freeze({ newId: () => randomUUID() });
+
+export const buildClock = (): Readonly<{ nowIso: () => string }> =>
+  Object.freeze({ nowIso: () => new Date().toISOString() });
+
+const parseAttemptQueries = Object.freeze({
+  recordParseAttempt,
+  countParseAttempts,
+  findParseAttemptByHash,
+});
+
+const searchReadQueries = Object.freeze({ getLatestSearch, getSummariesForSearch });
+
+export const assembleAgentDeps = (input: AssembleInput): BuildAgentsDeps => {
+  const { db, ports, transition, resolver, ids, clock, logger } = input;
+  const stateMachine = Object.freeze({ transition });
+
+  const searchDeps = Object.freeze({
+    db,
+    queries: { insertSearch, insertSummaries, getLatestSearch, getSummariesForSearch },
+    duffel: ports.duffel,
+    resolver,
+    llm: { generateRecommendation: ports.llm.generateRecommendation },
+    stateMachine,
+    ids,
+    clock,
+    logger,
+  });
+  const search = Object.freeze({ refresh: buildSearchAgent(searchDeps).refresh });
+
+  return Object.freeze({
+    orchestrator: {
+      db,
+      queries: { getBookingById },
+      sheets: ports.sheets,
+      slack: ports.slack,
+      stateMachine,
+      logger,
+    },
+    confirmation: {
+      db,
+      queries: { getBookingById, ...parseAttemptQueries },
+      slack: ports.slack,
+      jobs: ports.jobs,
+      llm: { parseConfirmationIntent: ports.llm.parseConfirmationIntent },
+      stateMachine,
+      ids,
+      clock,
+      logger,
+    },
+    search: searchDeps,
+    compliance: {
+      db,
+      queries: { getBookingById, ...searchReadQueries },
+      sherpa: ports.sherpa,
+      slack: ports.slack,
+      jobs: ports.jobs,
+      stateMachine,
+      clock,
+      logger,
+    },
+    presentation: {
+      db,
+      queries: { getBookingById, ...parseAttemptQueries, ...searchReadQueries },
+      slack: ports.slack,
+      jobs: ports.jobs,
+      llm: { parseOptionChoice: ports.llm.parseOptionChoice },
+      search,
+      stateMachine,
+      ids,
+      clock,
+      logger,
+    },
+    purchase: {
+      db,
+      queries: { getBookingById, ...parseAttemptQueries, ...searchReadQueries },
+      slack: ports.slack,
+      gmail: ports.gmail,
+      jobs: ports.jobs,
+      llm: { extractReceipt: ports.llm.extractReceipt },
+      search,
+      stateMachine,
+      ids,
+      clock,
+      logger,
+    },
+  });
+};
