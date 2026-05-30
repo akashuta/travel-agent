@@ -459,7 +459,7 @@ describe('purchase.parseReceipt', () => {
     const agent = buildPurchaseAgent(h.deps);
     const input: ParseReceiptInput = {
       kind: 'image',
-      url: 'https://files.slack.example/r.png',
+      data: 'aGVsbG8=',
       mimeType: 'image/png',
       bytes: 12345,
       slackMessageTs: '1700000201.1',
@@ -469,7 +469,7 @@ describe('purchase.parseReceipt', () => {
 
     expect(h.llm.extractReceipt).toHaveBeenCalledWith({
       kind: 'image',
-      url: 'https://files.slack.example/r.png',
+      data: 'aGVsbG8=',
       mimeType: 'image/png',
       bytes: 12345,
     });

@@ -74,7 +74,7 @@ export type JobsPort = Readonly<{
 
 export type ReceiptInput =
   | Readonly<{ kind: 'text'; text: string }>
-  | Readonly<{ kind: 'image'; url: string; mimeType: string; bytes: number }>;
+  | Readonly<{ kind: 'image'; data: string; mimeType: string; bytes: number }>;
 
 export type ConfirmationIntent = Readonly<
   | { kind: 'confirm' }

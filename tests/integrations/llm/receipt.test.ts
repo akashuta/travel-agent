@@ -72,16 +72,19 @@ describe('extractReceipt — happy paths', () => {
     expect(
       await extract({
         kind: 'image',
-        url: 'https://files.slack.com/r.jpg',
+        data: 'aGVsbG8=',
         mimeType: 'image/jpeg',
         bytes: 100_000,
       }),
     ).toEqual(VALID);
     const content = lastCall(create).messages[0]!.content as readonly {
       type: string;
+      source?: { type: string; data?: string };
     }[];
     expect(Array.isArray(content)).toBe(true);
-    expect(content.find((b) => b.type === 'image')).toBeDefined();
+    const img = content.find((b) => b.type === 'image');
+    expect(img?.source?.type).toBe('base64');
+    expect(img?.source?.data).toBe('aGVsbG8=');
   });
 
   it('accepts a Cyrillic text receipt', async () => {
@@ -100,7 +103,7 @@ describe('extractReceipt — pre-flight image rejection', () => {
     await expect(
       extract({
         kind: 'image',
-        url: 'https://x',
+        data: 'aGVsbG8=',
         mimeType: 'image/jpeg',
         bytes: 6 * 1024 * 1024,
       }),
@@ -114,7 +117,7 @@ describe('extractReceipt — pre-flight image rejection', () => {
     await expect(
       extract({
         kind: 'image',
-        url: 'https://x',
+        data: 'aGVsbG8=',
         mimeType: 'application/pdf',
         bytes: 1000,
       }),

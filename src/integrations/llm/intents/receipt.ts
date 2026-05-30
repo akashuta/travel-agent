@@ -55,7 +55,11 @@ const buildUserContent = (
   }
   const imageBlock: Anthropic.Messages.ImageBlockParam = {
     type: 'image',
-    source: { type: 'url', url: input.url },
+    source: {
+      type: 'base64',
+      media_type: input.mimeType as 'image/jpeg' | 'image/png' | 'image/gif' | 'image/webp',
+      data: input.data,
+    },
   };
   const textBlock: Anthropic.Messages.TextBlockParam = {
     type: 'text',

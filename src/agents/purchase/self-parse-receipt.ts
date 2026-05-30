@@ -25,7 +25,7 @@ export type ParseReceiptInput =
     }>
   | Readonly<{
       kind: 'image';
-      url: string;
+      data: string;
       mimeType: string;
       bytes: number;
       slackMessageTs: string;
@@ -53,7 +53,7 @@ const recordAttempt = (
 const toReceiptInput = (input: ParseReceiptInput): ReceiptInput =>
   input.kind === 'text'
     ? { kind: 'text', text: input.text }
-    : { kind: 'image', url: input.url, mimeType: input.mimeType, bytes: input.bytes };
+    : { kind: 'image', data: input.data, mimeType: input.mimeType, bytes: input.bytes };
 
 const escalateUnparseable = async (
   deps: PurchaseDeps,
