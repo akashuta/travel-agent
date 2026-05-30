@@ -16,6 +16,12 @@ const actionIdsIn = (blocks: readonly Record<string, unknown>[]): string[] =>
     .filter((bl) => bl.type === 'actions')
     .flatMap((bl) => ((bl.elements as { action_id: string }[]) ?? []).map((e) => e.action_id));
 
+const sectionText = (blocks: readonly Record<string, unknown>[]): string =>
+  blocks
+    .filter((bl) => bl.type === 'section')
+    .map((bl) => (bl.text as { text?: string } | undefined)?.text ?? '')
+    .join('\n');
+
 describe('coordinator cards carry decision buttons', () => {
   it('visa card has visa approve/decline', () => {
     const outcome = { requirement: 'visa_required', notes: null, source: 'sqlite', sourceUrl: null, confidence: 'high' } as unknown as VisaCheckOutcome;
@@ -32,5 +38,42 @@ describe('coordinator cards carry decision buttons', () => {
   it('receipt-parsed card has mark-reimbursed', () => {
     const data = { amountUsd: 480, currency: 'USD', vendor: 'Iberia', capturedAt: '2026-05-12' } as unknown as ReceiptData;
     expect(actionIdsIn(buildReceiptParsedBlocks(b, data))).toEqual([SLACK_ACTIONS.markReimbursed]);
+  });
+});
+
+describe('coordinator cards sanitize untrusted external content', () => {
+  it('visa card strips HTML from Sherpa notes/sourceUrl', () => {
+    const outcome = {
+      requirement: 'visa_required',
+      notes: 'Apply <b>online</b> beforehand',
+      source: 'sherpa',
+      sourceUrl: '<i>http://evil.example</i>',
+      confidence: 'high',
+    } as unknown as VisaCheckOutcome;
+    const text = sectionText(buildCoordinatorVisaBlocks(b, outcome));
+    expect(text).not.toContain('<b>');
+    expect(text).not.toContain('<i>');
+    expect(text).toContain('Apply online beforehand');
+    expect(text).toContain('http://evil.example');
+  });
+
+  it('purchase card strips HTML from Duffel summary/carrier', () => {
+    const fresh = {
+      id: 'o1', carrier: '<i>LOT</i>', priceUsd: 500, durationMinutes: 200, segments: 1,
+      summary: '<script>x</script>KBP-LIS',
+    } as unknown as FlightOption;
+    const text = sectionText(buildCoordinatorPurchaseBlocks(b, fresh));
+    expect(text).not.toContain('<script>');
+    expect(text).not.toContain('<i>');
+    expect(text).toContain('KBP-LIS');
+  });
+
+  it('receipt-parsed card strips HTML from the parsed vendor', () => {
+    const data = {
+      amountUsd: 480, currency: 'USD', vendor: '<img src=x onerror=1>Iberia', capturedAt: '2026-05-12',
+    } as unknown as ReceiptData;
+    const text = sectionText(buildReceiptParsedBlocks(b, data));
+    expect(text).not.toContain('<img');
+    expect(text).toContain('Iberia');
   });
 });

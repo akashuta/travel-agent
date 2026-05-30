@@ -4,6 +4,7 @@ import type {
   ReceiptData,
 } from '../../graph/state.js';
 import { buildCoordinatorActions } from '../../integrations/slack-blocks.js';
+import { sanitizeText } from '../../utils/sanitize.js';
 
 type SlackBlock = Readonly<Record<string, unknown>>;
 
@@ -25,7 +26,7 @@ export const buildCoordinatorPurchaseBlocks = (
     `*Purchase required* — booking \`${b.bookingId}\` (employee \`${b.employeeId}\`)`,
   ),
   section(
-    `• Route: ${fresh.summary}\n• Carrier: *${fresh.carrier}*\n• Price: *${priceLabel(fresh.priceUsd)}*\n• Baggage outbound: ${b.baggageOutbound}\n• Baggage return: ${b.baggageReturn}\n• Dates: ${b.dates.from}${b.dates.return ? ` / return ${b.dates.return}` : ''}\n• ${sheetsLine(b)}`,
+    `• Route: ${sanitizeText(fresh.summary)}\n• Carrier: *${sanitizeText(fresh.carrier)}*\n• Price: *${priceLabel(fresh.priceUsd)}*\n• Baggage outbound: ${b.baggageOutbound}\n• Baggage return: ${b.baggageReturn}\n• Dates: ${b.dates.from}${b.dates.return ? ` / return ${b.dates.return}` : ''}\n• ${sheetsLine(b)}`,
   ),
   section(
     'Please enter card + passport off-system to complete the purchase. No card/passport fields are stored in our system.',
@@ -92,7 +93,7 @@ export const buildReceiptParsedBlocks = (
   data: ReceiptData,
 ): readonly SlackBlock[] => [
   section(
-    `*Receipt parsed* for booking \`${b.bookingId}\` (employee \`${b.employeeId}\`).\n• Vendor: *${data.vendor}*\n• Amount: *$${data.amountUsd.toFixed(2)} ${data.currency}*\n• Captured at: ${data.capturedAt}\n\nReady for reimbursement processing.`,
+    `*Receipt parsed* for booking \`${b.bookingId}\` (employee \`${b.employeeId}\`).\n• Vendor: *${sanitizeText(data.vendor)}*\n• Amount: *$${data.amountUsd.toFixed(2)} ${sanitizeText(data.currency)}*\n• Captured at: ${sanitizeText(data.capturedAt)}\n\nReady for reimbursement processing.`,
   ),
   buildCoordinatorActions('reimbursement', b.bookingId),
 ];

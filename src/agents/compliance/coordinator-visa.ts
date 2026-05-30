@@ -2,6 +2,7 @@ import type { Booking as StateBooking } from '../../graph/state.js';
 import type { VisaCheckOutcome } from '../../integrations/sherpa.js';
 import { tierOf } from '../../config/visa-disclaimer.js';
 import { buildCoordinatorActions } from '../../integrations/slack-blocks.js';
+import { sanitizeText } from '../../utils/sanitize.js';
 
 type SlackBlock = Readonly<Record<string, unknown>>;
 
@@ -16,9 +17,9 @@ const composeText = (b: StateBooking, outcome: VisaCheckOutcome): string => {
   const head = `*Visa required* — booking \`${b.bookingId}\` (employee \`${b.employeeId}\`)`;
   const tierLine = `• Tier: *${tier}*`;
   const route = `• Passport: *${b.passportCountry}* → *${b.destination}*`;
-  const req = `• Requirement: *${outcome.requirement}*`;
-  const notes = outcome.notes ? [`• Notes: ${outcome.notes}`] : [];
-  const source = outcome.sourceUrl ? [`• Source: ${outcome.sourceUrl}`] : [];
+  const req = `• Requirement: *${sanitizeText(outcome.requirement)}*`;
+  const notes = outcome.notes ? [`• Notes: ${sanitizeText(outcome.notes)}`] : [];
+  const source = outcome.sourceUrl ? [`• Source: ${sanitizeText(outcome.sourceUrl)}`] : [];
   return [head, tierLine, route, req, ...notes, ...source].join('\n');
 };
 
