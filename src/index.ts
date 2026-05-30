@@ -7,7 +7,9 @@ import { buildGraph } from './graph/builder.js';
 import { buildResumeBooking } from './graph/resume.js';
 import { initialBookingState } from './graph/state.js';
 import { buildActionHandlers } from './integrations/slack-inbound.js';
-import { registerActionHandlers, wireGlobalErrorHandler } from './integrations/slack-events.js';
+import { registerActionHandlers, wireGlobalErrorHandler, registerMessageHandler } from './integrations/slack-events.js';
+import { buildMessageHandler } from './integrations/slack-inbound-messages.js';
+import { buildSlackFiles } from './integrations/slack-files.js';
 import { buildServer } from './server.js';
 import { buildSlackApp, noopSlackHandle, type SlackApp, type SlackHandle } from './slack/app.js';
 import { buildWiredAgents } from './integrations/wire-boot.js';
@@ -143,6 +145,12 @@ export const boot = async (): Promise<BootHandles> => {
     const resumeBooking = buildResumeBooking({ db, graph });
     registerActionHandlers(slackApp, buildActionHandlers({ db, agents, resumeBooking, logger }), logger);
     wireGlobalErrorHandler(slackApp, logger);
+    const slackFiles = buildSlackFiles(env.SLACK_BOT_TOKEN);
+    registerMessageHandler(
+      slackApp,
+      buildMessageHandler({ db, agents, resumeBooking, slackFiles, logger }),
+      logger,
+    );
     logger.info({ event: 'slack-handlers-registered' }, 'inbound slack action handlers registered');
   }
 
