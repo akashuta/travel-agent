@@ -1,0 +1,27 @@
+import type { Booking as StateBooking } from '../../graph/state.js';
+import type { VisaCheckOutcome } from '../../integrations/sherpa.js';
+import { tierOf } from '../../config/visa-disclaimer.js';
+
+type SlackBlock = Readonly<Record<string, unknown>>;
+
+const section = (text: string): SlackBlock =>
+  Object.freeze({
+    type: 'section',
+    text: { type: 'mrkdwn', text },
+  });
+
+const composeText = (b: StateBooking, outcome: VisaCheckOutcome): string => {
+  const tier = tierOf(outcome);
+  const head = `*Visa required* — booking \`${b.bookingId}\` (employee \`${b.employeeId}\`)`;
+  const tierLine = `• Tier: *${tier}*`;
+  const route = `• Passport: *${b.passportCountry}* → *${b.destination}*`;
+  const req = `• Requirement: *${outcome.requirement}*`;
+  const notes = outcome.notes ? [`• Notes: ${outcome.notes}`] : [];
+  const source = outcome.sourceUrl ? [`• Source: ${outcome.sourceUrl}`] : [];
+  return [head, tierLine, route, req, ...notes, ...source].join('\n');
+};
+
+export const buildCoordinatorVisaBlocks = (
+  b: StateBooking,
+  outcome: VisaCheckOutcome,
+): readonly SlackBlock[] => [section(composeText(b, outcome))];

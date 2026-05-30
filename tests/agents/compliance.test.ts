@@ -16,6 +16,10 @@ import {
   createSherpaFake,
   createSlackFake,
 } from '../_fakes/index.js';
+import {
+  VISA_DISCLAIMER_EN,
+  VISA_DISCLAIMER_RU,
+} from '../../src/config/visa-disclaimer.js';
 
 const silentLogger = (): pino.Logger =>
   pino({ level: 'silent' }, { write: () => true } as unknown as NodeJS.WritableStream);
@@ -263,6 +267,11 @@ describe('compliance.check — visa branches', () => {
       'compliance ok',
     );
     expect(h.slack.sendCoordinatorDm).not.toHaveBeenCalled();
+    expect(h.slack.sendEmployeeDm).toHaveBeenCalledTimes(1);
+    const [, blocks] = h.slack.sendEmployeeDm.mock.calls[0];
+    const text = JSON.stringify(blocks);
+    expect(text).not.toContain(VISA_DISCLAIMER_EN);
+    expect(text).not.toContain(VISA_DISCLAIMER_RU);
     expect(result).toEqual({
       visaStatus: { status: 'no_visa', source: 'sqlite', notes: null, required: false },
       currentAgent: 'presentation.send',
@@ -295,6 +304,11 @@ describe('compliance.check — visa branches', () => {
       required: true,
     });
     expect(result.currentAgent).toBe('presentation.send');
+    expect(h.slack.sendEmployeeDm).toHaveBeenCalledTimes(1);
+    const [, blocks] = h.slack.sendEmployeeDm.mock.calls[0];
+    const text = JSON.stringify(blocks);
+    expect(text).toContain(VISA_DISCLAIMER_EN);
+    expect(text).toContain(VISA_DISCLAIMER_RU);
   });
 
   it('visa_on_arrival → visaStatus required=true, transitions Awaiting employee', async () => {
@@ -319,13 +333,22 @@ describe('compliance.check — visa branches', () => {
       notes: 'VoA $50',
       required: true,
     });
+    expect(h.slack.sendEmployeeDm).toHaveBeenCalledTimes(1);
+    const [, blocks] = h.slack.sendEmployeeDm.mock.calls[0];
+    const text = JSON.stringify(blocks);
+    expect(text).toContain(VISA_DISCLAIMER_EN);
+    expect(text).toContain(VISA_DISCLAIMER_RU);
   });
 
-  it('visa_required → transitions Visa escalation, DM, schedules 48h visa-timeout, writes visaStatus', async () => {
+  it('visa_required → transitions Visa escalation, DM (tier T3 + sourceUrl), schedules 48h visa-timeout, writes visaStatus', async () => {
     const booking = buildBooking();
     const h = buildHarness();
     h.sherpa.checkVisa.mockResolvedValueOnce(
-      buildOutcome({ requirement: 'visa_required', notes: 'embassy visit required' }),
+      buildOutcome({
+        requirement: 'visa_required',
+        notes: 'embassy visit required',
+        sourceUrl: 'https://example.com/visa-rules',
+      }),
     );
     const agent = buildComplianceAgent(h.deps);
 
@@ -339,6 +362,11 @@ describe('compliance.check — visa branches', () => {
       'full visa required',
     );
     expect(h.slack.sendCoordinatorDm).toHaveBeenCalledTimes(1);
+    const [coordBlocks] = h.slack.sendCoordinatorDm.mock.calls[0];
+    const coordText = JSON.stringify(coordBlocks);
+    expect(coordText).toContain('Tier: *T3*');
+    expect(coordText).toContain('https://example.com/visa-rules');
+    expect(h.slack.sendEmployeeDm).not.toHaveBeenCalled();
     expect(h.jobs.schedule).toHaveBeenCalledWith(
       'coordinator-timeout',
       'visa:b123',
@@ -354,7 +382,7 @@ describe('compliance.check — visa branches', () => {
     expect(result.currentAgent).toBe('escalation.nudgeCoordinator');
   });
 
-  it('no_entry → transitions Visa escalation', async () => {
+  it('no_entry → transitions Visa escalation, coordinator DM carries T3', async () => {
     const booking = buildBooking();
     const h = buildHarness();
     h.sherpa.checkVisa.mockResolvedValueOnce(buildOutcome({ requirement: 'no_entry' }));
@@ -369,6 +397,9 @@ describe('compliance.check — visa branches', () => {
       'full visa required',
     );
     expect(result.visaStatus?.status).toBe('full_visa');
+    const [coordBlocks] = h.slack.sendCoordinatorDm.mock.calls[0];
+    expect(JSON.stringify(coordBlocks)).toContain('Tier: *T3*');
+    expect(h.slack.sendEmployeeDm).not.toHaveBeenCalled();
   });
 
   it('confidence=unknown → transitions Escalated, writes visaStatus', async () => {
@@ -395,6 +426,7 @@ describe('compliance.check — visa branches', () => {
     expect(result.visaStatus?.status).toBe('unknown');
     expect(result.visaStatus?.source).toBe('unknown');
     expect(result.currentAgent).toBe('escalation.toCoordinator');
+    expect(h.slack.sendEmployeeDm).not.toHaveBeenCalled();
   });
 });
 
