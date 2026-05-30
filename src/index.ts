@@ -1,14 +1,20 @@
 import 'dotenv/config';
-import { loadEnv } from './config/env.js';
+import { loadEnv, type Env } from './config/env.js';
 import { createLogger } from './utils/logger.js';
 import { applyLangSmithEnv, buildLlmClients } from './integrations/llm.js';
-import { buildAgentNodes } from './agents/index.js';
+import { buildAgentNodes, type AgentNodes } from './agents/index.js';
 import { buildGraph } from './graph/builder.js';
+import { initialBookingState } from './graph/state.js';
 import { buildServer } from './server.js';
-import { resolveSlackApp } from './slack/app.js';
+import { buildSlackApp, noopSlackHandle, type SlackApp, type SlackHandle } from './slack/app.js';
+import { buildWiredAgents } from './integrations/wire-boot.js';
+import { buildJobsPort } from './integrations/wire.js';
+import type { RunBooking } from './server/dev-bookings.js';
 import { DEFAULT_PORT } from './config/constants.js';
 import type { BootHandles } from './lifecycle/boot-handles.js';
 import { startScheduler } from './jobs/scheduler.js';
+import { createRedisConnection, closeRedisConnection, type RedisConnection } from './jobs/redis.js';
+import { createQueues } from './jobs/queues.js';
 import { type QueriesShim, type StateMachineShim } from './jobs/types.js';
 import { getDatabase, type SqliteDatabase } from './db/connection.js';
 import { runMigrations, setupCheckpointer } from './db/migrate.js';
@@ -28,6 +34,12 @@ const buildShutdownSteps = (handles: BootHandles): readonly ShutdownStep[] => [
     },
   },
   {
+    name: 'jobs-redis',
+    run: async () => {
+      if (handles.jobsConnection) await closeRedisConnection(handles.jobsConnection);
+    },
+  },
+  {
     name: 'db',
     run: async () => {
       if (handles.db) handles.db.close();
@@ -36,6 +48,12 @@ const buildShutdownSteps = (handles: BootHandles): readonly ShutdownStep[] => [
 ];
 
 const PACKAGE_VERSION = '0.0.0';
+
+const requireCoordinatorChannel = (env: Env): string => {
+  const id = env.SLACK_COORDINATOR_CHANNEL_ID;
+  if (!id) throw new Error('SLACK_COORDINATOR_CHANNEL_ID is required to wire agents');
+  return id;
+};
 
 const queriesAdapter: QueriesShim = Object.freeze({
   getBookingById: realQueries.getBookingById,
@@ -81,20 +99,46 @@ export const boot = async (): Promise<BootHandles> => {
   const llm = buildLlmClients(env);
   logger.info({ event: 'llm-ready', model: llm.chatAnthropic.model }, 'llm clients constructed');
 
-  const agents = buildAgentNodes(logger);
+  const slackApp: SlackApp | null = env.SKIP_SLACK ? null : buildSlackApp(env, logger);
+  const jobsConnection: RedisConnection | null = slackApp ? createRedisConnection(env.REDIS_URL) : null;
+  const agents: AgentNodes =
+    slackApp && jobsConnection
+      ? buildWiredAgents({
+          env,
+          db,
+          logger,
+          slackApp,
+          coordinatorChannelId: requireCoordinatorChannel(env),
+          llm,
+          jobs: buildJobsPort(createQueues(jobsConnection, env)),
+        })
+      : buildAgentNodes(logger);
   const graph = buildGraph({ agents });
-  logger.info({ event: 'graph-ready', nodes: graph.nodes ? Object.keys(graph.nodes).length : 0 }, 'graph built');
+  logger.info(
+    { event: 'graph-ready', wired: slackApp !== null, nodes: graph.nodes ? Object.keys(graph.nodes).length : 0 },
+    'graph built',
+  );
 
-  const fastify = buildServer({ logger, nodeEnv: env.NODE_ENV, version: PACKAGE_VERSION });
+  const runBooking: RunBooking = async (booking) => {
+    await graph.invoke(initialBookingState(booking));
+  };
+
+  const fastify = buildServer({
+    logger,
+    nodeEnv: env.NODE_ENV,
+    version: PACKAGE_VERSION,
+    db,
+    runBooking,
+  });
   await fastify.listen({ port: env.PORT ?? DEFAULT_PORT, host: '0.0.0.0' });
   logger.info({ event: 'http-listening', port: env.PORT }, 'fastify listening');
 
-  const slack = resolveSlackApp(env, logger);
-  if (env.SKIP_SLACK) {
-    logger.warn({ event: 'slack-skipped' }, 'SKIP_SLACK=true — slack not constructed');
-  } else {
-    await slack.start();
+  const slack: SlackHandle = slackApp ?? noopSlackHandle();
+  if (slackApp) {
+    await slackApp.start();
     logger.info({ event: 'slack-started' }, 'slack socket-mode connected');
+  } else {
+    logger.warn({ event: 'slack-skipped' }, 'SKIP_SLACK=true — slack not constructed');
   }
 
   const scheduler = env.WORKERS_ENABLED
@@ -108,7 +152,7 @@ export const boot = async (): Promise<BootHandles> => {
       })
     : null;
 
-  return Object.freeze({ fastify, slack, scheduler, db });
+  return Object.freeze({ fastify, slack, scheduler, db, jobsConnection });
 };
 
 const isMain = import.meta.url === `file://${process.argv[1]}`;
