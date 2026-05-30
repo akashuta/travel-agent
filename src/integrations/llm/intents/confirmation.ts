@@ -27,37 +27,17 @@ const confirmationIntentSchema = z.discriminatedUnion('kind', [
 
 const TOOL_INPUT_SCHEMA = {
   type: 'object' as const,
-  oneOf: [
-    {
-      type: 'object',
-      additionalProperties: false,
-      required: ['kind'],
-      properties: { kind: { const: 'confirm' } },
+  additionalProperties: false,
+  required: ['kind'],
+  properties: {
+    kind: { type: 'string', enum: ['confirm', 'decline', 'modify'] },
+    quotedReply: { type: 'string', minLength: 1 },
+    fields: {
+      type: 'array',
+      minItems: 1,
+      items: { type: 'string', enum: [...MODIFY_FIELDS] },
     },
-    {
-      type: 'object',
-      additionalProperties: false,
-      required: ['kind', 'quotedReply'],
-      properties: {
-        kind: { const: 'decline' },
-        quotedReply: { type: 'string', minLength: 1 },
-      },
-    },
-    {
-      type: 'object',
-      additionalProperties: false,
-      required: ['kind', 'fields', 'quotedReply'],
-      properties: {
-        kind: { const: 'modify' },
-        fields: {
-          type: 'array',
-          minItems: 1,
-          items: { type: 'string', enum: [...MODIFY_FIELDS] },
-        },
-        quotedReply: { type: 'string', minLength: 1 },
-      },
-    },
-  ],
+  },
 };
 
 const SYSTEM_PROMPT = `You classify employee replies to travel-booking confirmation DMs.

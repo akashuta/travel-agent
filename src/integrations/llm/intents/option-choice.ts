@@ -36,45 +36,26 @@ const buildSchema = (optionIds: readonly string[]) => {
   return z.discriminatedUnion('kind', [optionVariant, ...baseVariants]);
 };
 
-const SELF_BOOK_JSON = {
-  type: 'object',
-  additionalProperties: false,
-  required: ['kind'],
-  properties: { kind: { const: 'self_book' } },
-};
-
-const NONE_JSON = {
-  type: 'object',
-  additionalProperties: false,
-  required: ['kind', 'freeText'],
-  properties: { kind: { const: 'none' }, freeText: { type: 'string', minLength: 1 } },
-};
-
-const DECLINE_JSON = {
-  type: 'object',
-  additionalProperties: false,
-  required: ['kind', 'quotedReply'],
-  properties: { kind: { const: 'decline' }, quotedReply: { type: 'string', minLength: 1 } },
-};
-
 const buildJsonSchema = (optionIds: readonly string[]) => {
-  const baseList = [SELF_BOOK_JSON, NONE_JSON, DECLINE_JSON];
-  const variants =
+  const kinds =
     optionIds.length === 0
-      ? baseList
-      : [
-          {
-            type: 'object',
-            additionalProperties: false,
-            required: ['kind', 'optionId'],
-            properties: {
-              kind: { const: 'option' },
-              optionId: { type: 'string', enum: [...optionIds] },
-            },
-          },
-          ...baseList,
-        ];
-  return { type: 'object' as const, oneOf: variants };
+      ? ['self_book', 'none', 'decline']
+      : ['option', 'self_book', 'none', 'decline'];
+  const baseProps = {
+    kind: { type: 'string', enum: kinds },
+    freeText: { type: 'string', minLength: 1 },
+    quotedReply: { type: 'string', minLength: 1 },
+  };
+  const properties =
+    optionIds.length === 0
+      ? baseProps
+      : { ...baseProps, optionId: { type: 'string', enum: [...optionIds] } };
+  return {
+    type: 'object' as const,
+    additionalProperties: false,
+    required: ['kind'],
+    properties,
+  };
 };
 
 const formatOptionsSummary = (options: readonly { id: string; carrier: string; summary: string }[]): string =>

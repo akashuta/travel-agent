@@ -152,6 +152,23 @@ describe('parseConfirmationIntent — error paths', () => {
   });
 });
 
+describe('parseConfirmationIntent — Anthropic tool schema validity', () => {
+  it('sends a top-level object input_schema with no oneOf/anyOf/allOf', async () => {
+    const { client, create } = buildClient(async () => toolUseResponse({ kind: 'confirm' }));
+    const parse = buildParseConfirmationIntent(client);
+    await parse('yes');
+    const call = create.mock.calls[0]?.[0] as {
+      tools: { input_schema: Record<string, unknown> }[];
+    };
+    const schema = call.tools[0]!.input_schema;
+    expect(schema.type).toBe('object');
+    expect(schema.oneOf).toBeUndefined();
+    expect(schema.anyOf).toBeUndefined();
+    expect(schema.allOf).toBeUndefined();
+    expect((schema.properties as Record<string, unknown>).kind).toBeDefined();
+  });
+});
+
 describe('parseConfirmationIntent — sanitisation', () => {
   it('strips HTML before sending to the model', async () => {
     const { client, create } = buildClient(
