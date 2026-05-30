@@ -32,18 +32,35 @@ const REPLY_STATUSES: ReadonlySet<string> = new Set([
 ]);
 
 const pickBooking = (db: SqliteDatabase, employeeId: string) =>
-  listBookingsByEmployee(db, employeeId).find((b) => REPLY_STATUSES.has(b.status)) ?? null;
+  [...listBookingsByEmployee(db, employeeId).filter((b) => REPLY_STATUSES.has(b.status))].sort(
+    (a, b) => b.updatedAt.localeCompare(a.updatedAt),
+  )[0] ?? null;
 
-const buildReceiptInput = async (
+const receiptInputOrNull = async (
   deps: MessageHandlerDeps,
   ctx: SlackMessageContext,
-): Promise<ParseReceiptInput> => {
+  bookingId: string,
+): Promise<ParseReceiptInput | null> => {
   const file = ctx.files[0];
   if (!file) return { kind: 'text', text: ctx.text, slackMessageTs: ctx.ts };
-  const { data } = await deps.slackFiles.download(file.urlPrivate);
-  return { kind: 'image', data, mimeType: file.mimeType, bytes: file.bytes, slackMessageTs: ctx.ts };
+  try {
+    const { data } = await deps.slackFiles.download(file.urlPrivate);
+    return { kind: 'image', data, mimeType: file.mimeType, bytes: file.bytes, slackMessageTs: ctx.ts };
+  } catch (err: unknown) {
+    deps.logger.error(
+      { event: 'slack.message.receipt_download_failed', bookingId, err: err instanceof Error ? err.message : String(err) },
+      'receipt file download failed — leaving the booking parked for the receipt-timeout job',
+    );
+    return null;
+  }
 };
 
+/**
+ * Routes an employee DM to the agent reply-method for their active booking's status,
+ * then resumes the graph. The reply-method's returned state delta is intentionally
+ * dropped: the method persists via the state machine, and `resumeBooking` reloads the
+ * booking from SQLite (the source of truth) before re-entering the graph.
+ */
 export const buildMessageHandler = (deps: MessageHandlerDeps): SlackMessageHandler => {
   const { db, agents, resumeBooking, logger } = deps;
   return async (ctx: SlackMessageContext): Promise<void> => {
@@ -68,7 +85,9 @@ export const buildMessageHandler = (deps: MessageHandlerDeps): SlackMessageHandl
       };
       await agents.presentation.handleReply(state, reply);
     } else {
-      await agents.purchase.parseReceipt(baseState, await buildReceiptInput(deps, ctx));
+      const input = await receiptInputOrNull(deps, ctx, reload.bookingId);
+      if (!input) return;
+      await agents.purchase.parseReceipt(baseState, input);
     }
     await resumeBooking(reload.bookingId);
   };

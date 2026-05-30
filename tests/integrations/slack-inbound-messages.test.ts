@@ -79,4 +79,32 @@ describe('buildMessageHandler', () => {
     expect(agents.purchase.parseReceipt).not.toHaveBeenCalled();
     expect(resumeBooking).not.toHaveBeenCalled();
   });
+
+  it('routes to the most-recently-updated booking when several reply-expecting bookings match', async () => {
+    const { db } = freshTempDb();
+    const a = insertBooking(db, sampleBooking({ employeeId: 'U_emp', status: 'Awaiting confirmation', ppApproved: 'yes' }));
+    const b = insertBooking(db, sampleBooking({ employeeId: 'U_emp', status: 'Awaiting employee', ppApproved: 'yes' }));
+    db.prepare('UPDATE bookings SET updated_at = ? WHERE id = ?').run('2026-06-01T00:00:00.000Z', b.bookingId);
+    db.prepare('UPDATE bookings SET updated_at = ? WHERE id = ?').run('2026-06-02T00:00:00.000Z', a.bookingId);
+    const agents = agentsFake();
+    const resumeBooking = vi.fn(async () => undefined);
+    const slackFiles = { download: vi.fn(async () => ({ data: 'x', mimeType: 'image/png', bytes: 1 })) };
+    const handler = buildMessageHandler({ db, agents, resumeBooking, slackFiles, logger });
+
+    await handler(ctx({ text: 'yes' }));
+
+    expect(agents.confirmation.handleReply).toHaveBeenCalledTimes(1);
+    expect(agents.presentation.handleReply).not.toHaveBeenCalled();
+    expect(resumeBooking).toHaveBeenCalledExactlyOnceWith(a.bookingId);
+  });
+
+  it('logs and does not crash (no parseReceipt, no resume) when the receipt download fails', async () => {
+    const { agents, resumeBooking, slackFiles, handler } = harness('Self-purchase — awaiting receipt');
+    slackFiles.download.mockRejectedValueOnce(new Error('403 forbidden'));
+
+    await handler(ctx({ text: '', files: [{ urlPrivate: 'https://files.slack.com/r.png', mimeType: 'image/png', bytes: 3 }] }));
+
+    expect(agents.purchase.parseReceipt).not.toHaveBeenCalled();
+    expect(resumeBooking).not.toHaveBeenCalled();
+  });
 });
