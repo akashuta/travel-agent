@@ -7,6 +7,12 @@ export const SLACK_ACTIONS = Object.freeze({
   pickOption: (idx: number) => `flight:option_${idx + 1}`,
   selfPurchase: 'flight:self_purchase',
   noneOfThese: 'flight:none',
+  priceApprove: 'coord:price_approve',
+  priceDecline: 'coord:price_decline',
+  visaApprove: 'coord:visa_approve',
+  visaDecline: 'coord:visa_decline',
+  markPurchased: 'coord:mark_purchased',
+  markReimbursed: 'coord:mark_reimbursed',
 });
 
 export type ConfirmationContext = Readonly<{
@@ -116,5 +122,33 @@ export const buildEscalationBlocks = (
 ): readonly SlackBlock[] => [
   section(`*Coordinator action needed* — booking \`${bookingId}\`\n*Reason:* ${reason}\n\n${context}`),
 ];
+
+export type CoordinatorActionKind = 'price' | 'visa' | 'purchase' | 'reimbursement';
+
+export const buildCoordinatorActions = (
+  kind: CoordinatorActionKind,
+  bookingId: string,
+): SlackBlock => {
+  if (kind === 'price') {
+    return actionsRow([
+      { text: '✅ Approve', actionId: SLACK_ACTIONS.priceApprove, value: bookingId, style: 'primary' },
+      { text: '❌ Decline', actionId: SLACK_ACTIONS.priceDecline, value: bookingId, style: 'danger' },
+    ]);
+  }
+  if (kind === 'visa') {
+    return actionsRow([
+      { text: '✅ Approve', actionId: SLACK_ACTIONS.visaApprove, value: bookingId, style: 'primary' },
+      { text: '❌ Decline', actionId: SLACK_ACTIONS.visaDecline, value: bookingId, style: 'danger' },
+    ]);
+  }
+  if (kind === 'purchase') {
+    return actionsRow([
+      { text: '🎫 Mark purchased', actionId: SLACK_ACTIONS.markPurchased, value: bookingId, style: 'primary' },
+    ]);
+  }
+  return actionsRow([
+    { text: '💸 Mark reimbursed', actionId: SLACK_ACTIONS.markReimbursed, value: bookingId, style: 'primary' },
+  ]);
+};
 
 export type { SlackBlock };
