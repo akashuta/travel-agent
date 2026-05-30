@@ -14,6 +14,7 @@ import type {
   getLatestSearch as GetLatestSearchFn,
   getSummariesForSearch as GetSummariesForSearchFn,
 } from '../../db/flight-search.js';
+import { getLatestSearch, getSummariesForSearch } from '../../db/flight-search.js';
 import type { DuffelOptionSummary } from '../../integrations/duffel-mapper.js';
 import type { DuffelSearchParams } from '../../integrations/duffel.js';
 import type { DuffelPort, LlmPort } from '../../integrations/ports.js';
@@ -141,4 +142,15 @@ export const persistSearch = (
     return src ? summaryToFlightOption(row.id, src) : null;
   }).filter((o): o is FlightOption => o !== null);
   return { search, rows: inserted, options };
+};
+
+export const loadPersistedFlightOptions = (
+  db: SqliteDatabase,
+  bookingId: string,
+): readonly FlightOption[] => {
+  const latest = getLatestSearch(db, bookingId);
+  if (!latest) return [];
+  return getSummariesForSearch(db, latest.id).map((row) =>
+    summaryToFlightOption(row.id, JSON.parse(row.rawSummaryJson) as DuffelOptionSummary),
+  );
 };
