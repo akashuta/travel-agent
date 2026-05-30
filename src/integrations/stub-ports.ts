@@ -3,6 +3,10 @@ import type { GmailPort, SheetsPort } from './ports.js';
 
 export const stubSheetsPort = (logger: Logger): SheetsPort =>
   Object.freeze({
+    readAllRows: async () => {
+      logger.debug({ event: 'sheets-stub', op: 'readAllRows' }, 'stub sheets: readAllRows -> []');
+      return [];
+    },
     updateRow: async () => {
       logger.debug({ event: 'sheets-stub', op: 'updateRow' }, 'stub sheets: updateRow ignored');
     },

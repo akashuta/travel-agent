@@ -71,6 +71,7 @@ export const buildDuffelPort = (client: DuffelClient): DuffelPort => {
 
 export const buildSheetsPort = (client: SheetsClient): SheetsPort => {
   const port: SheetsPort = {
+    readAllRows: () => client.readAllRows(),
     updateRow: (rowNumber, fields) => client.updateRow(rowNumber, fields),
     clearTrigger: (rowNumber) => client.clearTrigger(rowNumber),
     appendAuditLog: (entry) => client.appendAuditLog(entry),

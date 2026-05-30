@@ -7,7 +7,7 @@ import type {
 import type { DuffelOptionSummary } from './duffel-mapper.js';
 import type { BookingEmailDetails } from './gmail-template.js';
 import type { VisaCheckOutcome } from './sherpa.js';
-import type { AgentWritableFields, AuditSheetEntry } from './sheets-schema.js';
+import type { AgentWritableFields, AuditSheetEntry, BookingRow } from './sheets-schema.js';
 import type { MainQueueName } from '../jobs/queue-names.js';
 import type { JobData } from '../jobs/types.js';
 import type { FlightOption, ReceiptData } from '../graph/state.js';
@@ -40,6 +40,7 @@ export type SheetsBookingLocator = Readonly<{
 }>;
 
 export type SheetsPort = Readonly<{
+  readAllRows(): Promise<readonly BookingRow[]>;
   updateRow(rowNumber: number, fields: AgentWritableFields): Promise<void>;
   clearTrigger(rowNumber: number): Promise<void>;
   appendAuditLog(entry: AuditSheetEntry): Promise<void>;
