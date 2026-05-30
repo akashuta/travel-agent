@@ -90,12 +90,19 @@ export const registerActionHandlers = (
   });
 };
 
+export type SlackFileRef = Readonly<{
+  urlPrivate: string;
+  mimeType: string;
+  bytes: number;
+}>;
+
 export type SlackMessageContext = Readonly<{
   userId: string;
   channel: string;
   ts: string;
   threadTs: string | null;
   text: string;
+  files: readonly SlackFileRef[];
 }>;
 
 export type SlackMessageHandler = (ctx: SlackMessageContext) => Promise<void>;
@@ -109,17 +116,30 @@ type MessageEventShape = {
   text?: string;
   subtype?: string;
   bot_id?: string;
+  files?: ReadonlyArray<{ url_private?: string; mimetype?: string; size?: number }>;
 };
 
+const parseFiles = (
+  files: MessageEventShape['files'],
+): readonly SlackFileRef[] =>
+  (files ?? []).flatMap((f) =>
+    f.url_private
+      ? [{ urlPrivate: f.url_private, mimeType: f.mimetype ?? '', bytes: f.size ?? 0 }]
+      : [],
+  );
+
 const parseMessageEvent = (ev: MessageEventShape): SlackMessageContext | null => {
-  if (ev.bot_id || ev.subtype) return null;
+  if (ev.bot_id) return null;
+  if (ev.subtype && ev.subtype !== 'file_share') return null;
   const userId = ev.user ?? '';
   const channel = ev.channel ?? '';
   const ts = ev.ts ?? '';
   const text = ev.text ?? '';
-  if (!userId || !channel || !ts || !text) return null;
+  const files = parseFiles(ev.files);
+  if (!userId || !channel || !ts) return null;
+  if (!text && files.length === 0) return null;
   if (ev.channel_type && ev.channel_type !== 'im') return null;
-  return Object.freeze({ userId, channel, ts, threadTs: ev.thread_ts ?? null, text });
+  return Object.freeze({ userId, channel, ts, threadTs: ev.thread_ts ?? null, text, files });
 };
 
 export const registerMessageHandler = (
