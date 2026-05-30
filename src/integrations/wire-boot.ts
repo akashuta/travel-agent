@@ -5,7 +5,7 @@ import type { AgentNodes } from '../agents/index.js';
 import { buildAgentNodes } from '../agents/index.js';
 import type { SlackApp } from '../slack/app.js';
 import type { LlmClients } from './llm.js';
-import type { JobsPort, Ports } from './ports.js';
+import type { JobsPort, Ports, SheetsPort } from './ports.js';
 import { buildDuffelClient } from './duffel.js';
 import { buildVisaChecker } from './sherpa.js';
 import { resolve } from '../services/airport-resolver.js';
@@ -23,13 +23,19 @@ export type WireBootInput = Readonly<{
   coordinatorChannelId: string;
   llm: LlmClients;
   jobs: JobsPort;
+  sheets?: SheetsPort;
+  emitSheetSync?: (bookingId: string) => Promise<void>;
 }>;
 
 const buildTransition =
-  (db: SqliteDatabase, logger: Logger): AgentTransition =>
+  (
+    db: SqliteDatabase,
+    logger: Logger,
+    emitSheetSync: (bookingId: string) => Promise<void>,
+  ): AgentTransition =>
   async (bookingId, _from, to, reason) => {
     await runTransition(
-      { db, appendAudit: appendAuditEntry, emitSheetSync: async () => undefined, now: () => new Date(), logger },
+      { db, appendAudit: appendAuditEntry, emitSheetSync, now: () => new Date(), logger },
       bookingId,
       to,
       reason,
@@ -38,10 +44,12 @@ const buildTransition =
 
 export const buildWiredAgents = (input: WireBootInput): AgentNodes => {
   const { env, db, logger, slackApp, coordinatorChannelId, llm, jobs } = input;
+  const sheets = input.sheets ?? stubSheetsPort(logger);
+  const emitSheetSync = input.emitSheetSync ?? (async () => undefined);
   const ports: Ports = {
     slack: buildSlackPort({ app: slackApp, logger, coordinatorChannelId }),
     duffel: buildDuffelPort(buildDuffelClient(env, logger)),
-    sheets: stubSheetsPort(logger),
+    sheets,
     gmail: stubGmailPort(logger),
     sherpa: buildSherpaPort(buildVisaChecker({ db })),
     jobs,
@@ -50,7 +58,7 @@ export const buildWiredAgents = (input: WireBootInput): AgentNodes => {
   const deps = assembleAgentDeps({
     db,
     ports,
-    transition: buildTransition(db, logger),
+    transition: buildTransition(db, logger, emitSheetSync),
     resolver: { resolve },
     ids: buildIds(),
     clock: buildClock(),

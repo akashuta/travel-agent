@@ -3,6 +3,8 @@ import type { Env } from '../config/env.js';
 import type { AgentNodes } from '../agents/index.js';
 import type pino from 'pino';
 import type { DbHandle, HandlerDeps, JobData, QueriesShim, Queues, StateMachineShim } from './types.js';
+import type { SheetsPort } from '../integrations/ports.js';
+import type { Booking } from '../db/schema.js';
 import {
   createRedisConnection,
   closeRedisConnection,
@@ -19,6 +21,8 @@ export type SchedulerStartInput = Readonly<{
   queries: QueriesShim;
   stateMachine: StateMachineShim;
   agents: AgentNodes;
+  sheets: SheetsPort;
+  startBooking: (booking: Booking) => Promise<void>;
   logger: pino.Logger;
   redisUrl?: string;
 }>;
@@ -66,6 +70,8 @@ export const startScheduler = async (input: SchedulerStartInput): Promise<Schedu
     queues,
     stateMachine: input.stateMachine,
     agents: input.agents,
+    sheets: input.sheets,
+    startBooking: input.startBooking,
     logger: input.logger,
   };
   const { workers, detach } = createWorkers(conn, deps, queues);

@@ -5,6 +5,7 @@ import type { AgentNodes } from '../agents/index.js';
 import type { BookingStatus } from '../services/state-machine.js';
 import type { SqliteDatabase } from '../db/connection.js';
 import type { AuditEntry, AuditLogRow, Booking } from '../db/schema.js';
+import type { SheetsPort } from '../integrations/ports.js';
 import type { QueueName } from './queue-names.js';
 
 export type JobData = Readonly<{
@@ -42,6 +43,8 @@ export type HandlerDeps = Readonly<{
   queues: Queues;
   stateMachine: StateMachineShim;
   agents: AgentNodes;
+  sheets: SheetsPort;
+  startBooking: (booking: Booking) => Promise<void>;
   logger: pino.Logger;
 }>;
 

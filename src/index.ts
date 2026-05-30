@@ -11,7 +11,11 @@ import { registerActionHandlers, wireGlobalErrorHandler } from './integrations/s
 import { buildServer } from './server.js';
 import { buildSlackApp, noopSlackHandle, type SlackApp, type SlackHandle } from './slack/app.js';
 import { buildWiredAgents } from './integrations/wire-boot.js';
-import { buildJobsPort } from './integrations/wire.js';
+import { buildJobsPort, buildSheetsPort } from './integrations/wire.js';
+import { buildSheetsApi, buildSheetsClient } from './integrations/sheets.js';
+import { stubSheetsPort } from './integrations/stub-ports.js';
+import { buildSheetSync } from './services/sheet-sync.js';
+import type { SheetsPort } from './integrations/ports.js';
 import type { RunBooking } from './server/dev-bookings.js';
 import { DEFAULT_PORT } from './config/constants.js';
 import type { BootHandles } from './lifecycle/boot-handles.js';
@@ -69,6 +73,7 @@ const sheetSyncNoop = async (_bookingId: string): Promise<void> => undefined;
 const buildStateMachineAdapter = (
   db: SqliteDatabase,
   logger: Pick<import('pino').Logger, 'error'>,
+  emitSheetSync: (bookingId: string) => Promise<void>,
 ): StateMachineShim =>
   Object.freeze({
     transition: async (bookingId, _from, to, reason) => {
@@ -76,7 +81,7 @@ const buildStateMachineAdapter = (
         {
           db,
           appendAudit: realQueries.appendAuditEntry,
-          emitSheetSync: sheetSyncNoop,
+          emitSheetSync,
           now: () => new Date(),
           logger,
         },
@@ -99,6 +104,16 @@ export const boot = async (): Promise<BootHandles> => {
   await setupCheckpointer(db);
   logger.info({ event: 'db-ready', path: env.DB_PATH }, 'sqlite migrations applied');
 
+  const sheetId = env.GOOGLE_SHEET_ID;
+  const saJson = env.GOOGLE_SERVICE_ACCOUNT_JSON;
+  const sheetsReady = Boolean(sheetId && saJson);
+  const sheetsPort: SheetsPort =
+    sheetId && saJson
+      ? buildSheetsPort(buildSheetsClient(buildSheetsApi(env), sheetId))
+      : stubSheetsPort(logger);
+  const emitSheetSync = sheetsReady ? buildSheetSync({ db, sheets: sheetsPort, logger }) : sheetSyncNoop;
+  logger.info({ event: 'sheets-wired', real: sheetsReady }, 'sheets port resolved');
+
   const llm = buildLlmClients(env);
   logger.info({ event: 'llm-ready', model: llm.chatAnthropic.model }, 'llm clients constructed');
 
@@ -114,6 +129,8 @@ export const boot = async (): Promise<BootHandles> => {
           coordinatorChannelId: requireCoordinatorChannel(env),
           llm,
           jobs: buildJobsPort(createQueues(jobsConnection, env)),
+          sheets: sheetsPort,
+          emitSheetSync,
         })
       : buildAgentNodes(logger);
   const graph = buildGraph({ agents });
@@ -156,8 +173,10 @@ export const boot = async (): Promise<BootHandles> => {
         env,
         db,
         queries: queriesAdapter,
-        stateMachine: buildStateMachineAdapter(db, logger),
+        stateMachine: buildStateMachineAdapter(db, logger, emitSheetSync),
         agents,
+        sheets: sheetsPort,
+        startBooking: runBooking,
         logger,
       })
     : null;
