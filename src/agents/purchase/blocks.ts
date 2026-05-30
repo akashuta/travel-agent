@@ -3,6 +3,7 @@ import type {
   FlightOption,
   ReceiptData,
 } from '../../graph/state.js';
+import { buildCoordinatorActions } from '../../integrations/slack-blocks.js';
 
 type SlackBlock = Readonly<Record<string, unknown>>;
 
@@ -29,6 +30,7 @@ export const buildCoordinatorPurchaseBlocks = (
   section(
     'Please enter card + passport off-system to complete the purchase. No card/passport fields are stored in our system.',
   ),
+  buildCoordinatorActions('purchase', b.bookingId),
 ];
 
 export const buildOptionGoneBlocks = (b: StateBooking): readonly SlackBlock[] => [
@@ -92,6 +94,7 @@ export const buildReceiptParsedBlocks = (
   section(
     `*Receipt parsed* for booking \`${b.bookingId}\` (employee \`${b.employeeId}\`).\n• Vendor: *${data.vendor}*\n• Amount: *$${data.amountUsd.toFixed(2)} ${data.currency}*\n• Captured at: ${data.capturedAt}\n\nReady for reimbursement processing.`,
   ),
+  buildCoordinatorActions('reimbursement', b.bookingId),
 ];
 
 export const buildReceiptUnparseableBlocks = (

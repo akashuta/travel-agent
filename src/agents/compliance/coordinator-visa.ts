@@ -1,6 +1,7 @@
 import type { Booking as StateBooking } from '../../graph/state.js';
 import type { VisaCheckOutcome } from '../../integrations/sherpa.js';
 import { tierOf } from '../../config/visa-disclaimer.js';
+import { buildCoordinatorActions } from '../../integrations/slack-blocks.js';
 
 type SlackBlock = Readonly<Record<string, unknown>>;
 
@@ -24,4 +25,7 @@ const composeText = (b: StateBooking, outcome: VisaCheckOutcome): string => {
 export const buildCoordinatorVisaBlocks = (
   b: StateBooking,
   outcome: VisaCheckOutcome,
-): readonly SlackBlock[] => [section(composeText(b, outcome))];
+): readonly SlackBlock[] => [
+  section(composeText(b, outcome)),
+  buildCoordinatorActions('visa', b.bookingId),
+];

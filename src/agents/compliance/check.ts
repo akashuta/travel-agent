@@ -5,6 +5,7 @@ import type {
 } from '../../graph/state.js';
 import type { VisaCheckOutcome } from '../../integrations/sherpa.js';
 import { PRICE_THRESHOLD_USD } from '../../config/constants.js';
+import { buildCoordinatorActions } from '../../integrations/slack-blocks.js';
 import { QUEUE } from '../../jobs/queue-names.js';
 import { NODE, requireBooking, type ComplianceDeps } from './index.js';
 import { toVisaCheckResult } from './visa-status.js';
@@ -24,6 +25,7 @@ const coordinatorPriceBlocks = (
       text: `*Price flag* — booking \`${b.bookingId}\` (employee \`${b.employeeId}\`)\n• Route: *${b.departureCity}* → *${b.destination}*\n• Dates: ${b.dates.from}${b.dates.return ? ` / ${b.dates.return}` : ''}\n• Cheapest: *$${priceUsd}* (over $${PRICE_THRESHOLD_USD})`,
     },
   },
+  buildCoordinatorActions('price', b.bookingId),
 ];
 
 const escalationDetailsBlocks = (
