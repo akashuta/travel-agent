@@ -21,6 +21,12 @@ export type SlackActionHandlers = Readonly<{
   onPickOption?: (ctx: SlackActionContext & { optionIndex: number }) => Promise<void>;
   onSelfPurchase?: SlackActionHandler;
   onNoneOfThese?: SlackActionHandler;
+  onPriceApprove?: SlackActionHandler;
+  onPriceDecline?: SlackActionHandler;
+  onVisaApprove?: SlackActionHandler;
+  onVisaDecline?: SlackActionHandler;
+  onMarkPurchased?: SlackActionHandler;
+  onMarkReimbursed?: SlackActionHandler;
 }>;
 
 type ActionPayloadShape = {
@@ -78,6 +84,12 @@ export const registerActionHandlers = (
         [SLACK_ACTIONS.notAttending]: handlers.onNotAttending,
         [SLACK_ACTIONS.selfPurchase]: handlers.onSelfPurchase,
         [SLACK_ACTIONS.noneOfThese]: handlers.onNoneOfThese,
+        [SLACK_ACTIONS.priceApprove]: handlers.onPriceApprove,
+        [SLACK_ACTIONS.priceDecline]: handlers.onPriceDecline,
+        [SLACK_ACTIONS.visaApprove]: handlers.onVisaApprove,
+        [SLACK_ACTIONS.visaDecline]: handlers.onVisaDecline,
+        [SLACK_ACTIONS.markPurchased]: handlers.onMarkPurchased,
+        [SLACK_ACTIONS.markReimbursed]: handlers.onMarkReimbursed,
       };
       const fn = map[parsed.actionId];
       if (fn) await fn(parsed);
