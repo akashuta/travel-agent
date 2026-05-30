@@ -415,6 +415,45 @@ describe('confirmation.reminderTick', () => {
   });
 });
 
+describe('confirmation direct-intent (button clicks, no LLM)', () => {
+  it('applyConfirm → transition Searching, cancel confirm prefix, no LLM call, search node', async () => {
+    const booking = buildBooking();
+    const h = buildHarness();
+    const agent = buildConfirmationAgent(h.deps);
+
+    const result = await agent.applyConfirm(buildState(booking));
+
+    expect(h.llm.parseConfirmationIntent).not.toHaveBeenCalled();
+    expect(h.transition).toHaveBeenCalledWith(
+      'bk_1',
+      'Awaiting confirmation',
+      'Searching',
+      'employee confirmed',
+    );
+    expect(h.jobs.cancelByPrefix).toHaveBeenCalledWith('confirm:bk_1');
+    expect(result).toEqual({ currentAgent: 'search.search' });
+  });
+
+  it('applyDecline → transition Declined by employee, cancel all booking jobs, coordinator DM, no LLM', async () => {
+    const booking = buildBooking();
+    const h = buildHarness();
+    const agent = buildConfirmationAgent(h.deps);
+
+    const result = await agent.applyDecline(buildState(booking));
+
+    expect(h.llm.parseConfirmationIntent).not.toHaveBeenCalled();
+    expect(h.transition).toHaveBeenCalledWith(
+      'bk_1',
+      'Awaiting confirmation',
+      'Declined by employee',
+      expect.any(String),
+    );
+    expect(h.jobs.cancelByPrefix).toHaveBeenCalledWith('bk_1');
+    expect(h.slack.sendCoordinatorDm).toHaveBeenCalledTimes(1);
+    expect(result.currentAgent).toBe('terminal');
+  });
+});
+
 describe('confirmation.escalateOnTimeout', () => {
   it('transitions to Escalated when status still Awaiting confirmation, sends coordinator DM', async () => {
     const booking = buildBooking();

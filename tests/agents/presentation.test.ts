@@ -465,6 +465,81 @@ describe('presentation.handleReply non-option intents', () => {
   });
 });
 
+describe('presentation direct-intent (button clicks, no LLM)', () => {
+  it('applyOption uses state.flightOptions[index] → refresh + transition Awaiting purchase, no LLM', async () => {
+    const booking = buildBooking();
+    const fresh = buildOption({ priceUsd: 500 });
+    const h = buildHarness({ refreshResult: { freshOption: fresh, priceChanged: false } });
+    const agent = buildPresentationAgent(h.deps);
+
+    const result = await agent.applyOption(buildState(booking), 0);
+
+    expect(h.llm.parseOptionChoice).not.toHaveBeenCalled();
+    expect(h.refresh).toHaveBeenCalledTimes(1);
+    expect(h.transition).toHaveBeenCalledWith(
+      'bk_1',
+      'Awaiting employee',
+      'Awaiting purchase',
+      'employee picked option opt_1',
+    );
+    expect(result).toEqual({
+      selectedOption: fresh,
+      currentAgent: 'purchase.notifyCoordinator',
+    });
+  });
+
+  it('applyOption reconstructs flightOptions from the latest persisted search when state has none', async () => {
+    const booking = buildBooking();
+    const fresh = buildOption({ priceUsd: 500 });
+    const h = buildHarness({ refreshResult: { freshOption: fresh, priceChanged: false } });
+    const agent = buildPresentationAgent(h.deps);
+    const stateWithoutOptions: BookingState = { ...buildState(booking), flightOptions: [] };
+
+    const result = await agent.applyOption(stateWithoutOptions, 0);
+
+    expect(h.getLatestSearch).toHaveBeenCalled();
+    expect(h.getSummariesForSearch).toHaveBeenCalled();
+    expect(h.transition).toHaveBeenCalledWith(
+      'bk_1',
+      'Awaiting employee',
+      'Awaiting purchase',
+      'employee picked option opt_1',
+    );
+    expect(result.currentAgent).toBe('purchase.notifyCoordinator');
+  });
+
+  it('applyOption with an out-of-range index → no-op, no transition', async () => {
+    const booking = buildBooking();
+    const h = buildHarness({ summaryRows: [], searchRow: null });
+    const agent = buildPresentationAgent(h.deps);
+    const stateWithoutOptions: BookingState = { ...buildState(booking), flightOptions: [] };
+
+    const result = await agent.applyOption(stateWithoutOptions, 5);
+
+    expect(h.transition).not.toHaveBeenCalled();
+    expect(h.refresh).not.toHaveBeenCalled();
+    expect(result).toEqual({});
+  });
+
+  it('applySelfBook → transition Self-purchase, cancel present prefix, ack DM, no LLM', async () => {
+    const booking = buildBooking();
+    const h = buildHarness();
+    const agent = buildPresentationAgent(h.deps);
+
+    const result = await agent.applySelfBook(buildState(booking));
+
+    expect(h.llm.parseOptionChoice).not.toHaveBeenCalled();
+    expect(h.transition).toHaveBeenCalledWith(
+      'bk_1',
+      'Awaiting employee',
+      'Self-purchase — awaiting receipt',
+      'employee opted self-purchase',
+    );
+    expect(h.jobs.cancelByPrefix).toHaveBeenCalledWith('present:bk_1');
+    expect(result.currentAgent).toBe('purchase.requestReceipt');
+  });
+});
+
 describe('presentation.handleReply parse failures + idempotency', () => {
   it('parse fails once → records error, returns retry delta, no transition', async () => {
     const booking = buildBooking();

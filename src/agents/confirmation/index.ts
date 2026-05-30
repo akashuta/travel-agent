@@ -11,6 +11,7 @@ import type {
 import { buildConfirmationBlocks } from '../../integrations/slack-blocks.js';
 import { QUEUE } from '../../jobs/queue-names.js';
 import { buildHandleReply, type ConfirmationReply } from './handle-reply.js';
+import { buildApplyConfirm, buildApplyDecline } from './apply.js';
 import { NODE } from './node-names.js';
 
 export type ConfirmationTransition = (
@@ -63,6 +64,11 @@ export type ConfirmationAgent = Readonly<{
   handleReply: (
     state: BookingState,
     reply: ConfirmationReply,
+  ) => Promise<Partial<BookingState>>;
+  applyConfirm: (state: BookingState) => Promise<Partial<BookingState>>;
+  applyDecline: (
+    state: BookingState,
+    quotedReply?: string,
   ) => Promise<Partial<BookingState>>;
   reminderTick: (state: BookingState) => Promise<Partial<BookingState>>;
   escalateOnTimeout: (state: BookingState) => Promise<Partial<BookingState>>;
@@ -175,6 +181,8 @@ export const buildConfirmationAgent = (deps: ConfirmationDeps): ConfirmationAgen
   Object.freeze({
     sendInitialDM: buildSendInitialDM(deps),
     handleReply: buildHandleReply(deps),
+    applyConfirm: buildApplyConfirm(deps),
+    applyDecline: buildApplyDecline(deps),
     reminderTick: buildReminderTick(deps),
     escalateOnTimeout: buildEscalateOnTimeout(deps),
   });

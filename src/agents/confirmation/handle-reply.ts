@@ -77,7 +77,7 @@ const recordAttempt = (
   });
 };
 
-const handleConfirm = async (
+export const handleConfirm = async (
   deps: ConfirmationDeps,
   b: StateBooking,
 ): Promise<Partial<BookingState>> => {
@@ -91,7 +91,7 @@ const handleConfirm = async (
   return { currentAgent: NODE.toSearch };
 };
 
-const handleDecline = async (
+export const handleDecline = async (
   deps: ConfirmationDeps,
   b: StateBooking,
   quotedReply: string,

@@ -27,6 +27,7 @@ import {
   buildCoordinatorTimeoutBlocks,
 } from './blocks.js';
 import { buildHandleReply, type PresentationReply } from './handle-reply.js';
+import { buildApplyOption, buildApplySelfBook } from './apply.js';
 import { NODE } from './node-names.js';
 
 export type PresentationTransition = (
@@ -87,6 +88,11 @@ export type PresentationAgent = Readonly<{
     state: BookingState,
     reply: PresentationReply,
   ) => Promise<Partial<BookingState>>;
+  applyOption: (
+    state: BookingState,
+    optionIndex: number,
+  ) => Promise<Partial<BookingState>>;
+  applySelfBook: (state: BookingState) => Promise<Partial<BookingState>>;
   reminderTick: (state: BookingState) => Promise<Partial<BookingState>>;
   escalateOnTimeout: (state: BookingState) => Promise<Partial<BookingState>>;
 }>;
@@ -174,6 +180,8 @@ export const buildPresentationAgent = (deps: PresentationDeps): PresentationAgen
   Object.freeze({
     send: buildSend(deps),
     handleReply: buildHandleReply(deps),
+    applyOption: buildApplyOption(deps),
+    applySelfBook: buildApplySelfBook(deps),
     reminderTick: buildReminderTick(deps),
     escalateOnTimeout: buildEscalateOnTimeout(deps),
   });

@@ -4,7 +4,10 @@ import { createLogger } from './utils/logger.js';
 import { applyLangSmithEnv, buildLlmClients } from './integrations/llm.js';
 import { buildAgentNodes, type AgentNodes } from './agents/index.js';
 import { buildGraph } from './graph/builder.js';
+import { buildResumeBooking } from './graph/resume.js';
 import { initialBookingState } from './graph/state.js';
+import { buildActionHandlers } from './integrations/slack-inbound.js';
+import { registerActionHandlers, wireGlobalErrorHandler } from './integrations/slack-events.js';
 import { buildServer } from './server.js';
 import { buildSlackApp, noopSlackHandle, type SlackApp, type SlackHandle } from './slack/app.js';
 import { buildWiredAgents } from './integrations/wire-boot.js';
@@ -118,6 +121,13 @@ export const boot = async (): Promise<BootHandles> => {
     { event: 'graph-ready', wired: slackApp !== null, nodes: graph.nodes ? Object.keys(graph.nodes).length : 0 },
     'graph built',
   );
+
+  if (slackApp) {
+    const resumeBooking = buildResumeBooking({ db, graph });
+    registerActionHandlers(slackApp, buildActionHandlers({ db, agents, resumeBooking, logger }), logger);
+    wireGlobalErrorHandler(slackApp, logger);
+    logger.info({ event: 'slack-handlers-registered' }, 'inbound slack action handlers registered');
+  }
 
   const runBooking: RunBooking = async (booking) => {
     await graph.invoke(initialBookingState(booking));

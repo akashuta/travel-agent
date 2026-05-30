@@ -12,7 +12,7 @@ import {
 } from './blocks.js';
 import { handleOption } from './option-branch.js';
 
-const handleSelfBook = async (
+export const handleSelfBook = async (
   deps: PresentationDeps,
   b: StateBooking,
 ): Promise<Partial<BookingState>> => {

@@ -73,6 +73,8 @@ const noopOrchestrator: AgentStep<BookingState> = async () => ({});
 const noopConfirmation: ConfirmationAgent = Object.freeze({
   sendInitialDM: async () => ({}),
   handleReply: async (_state: BookingState, _reply: ConfirmationReply) => ({}),
+  applyConfirm: async () => ({}),
+  applyDecline: async () => ({}),
   reminderTick: async () => ({}),
   escalateOnTimeout: async () => ({}),
 });
@@ -93,6 +95,8 @@ const noopCompliance: ComplianceAgent = Object.freeze({
 const noopPresentation: PresentationAgent = Object.freeze({
   send: async () => ({}),
   handleReply: async (_state: BookingState, _reply: PresentationReply) => ({}),
+  applyOption: async () => ({}),
+  applySelfBook: async () => ({}),
   reminderTick: async () => ({}),
   escalateOnTimeout: async () => ({}),
 });
