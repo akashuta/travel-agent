@@ -64,6 +64,7 @@ const base = z.object({
   JOB_BACKOFF_BASE_MS: positiveIntFromString(60_000),
   JOB_MAX_ATTEMPTS: positiveIntFromString(3),
   VISA_VERIFY_NOTIFY_CHANNEL: z.string().min(1).optional(),
+  VISA_REFRESH_NOTIFY_CHANNEL: z.string().min(1).optional(),
 });
 
 const envSchema = base;
