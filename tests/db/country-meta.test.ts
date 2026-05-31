@@ -8,7 +8,7 @@ import {
 import { ISO_3166_COUNTRIES } from '../../src/config/iso-3166.js';
 
 const REQUIRED_PASSPORT_COUNTRIES = [
-  'US', 'MX', 'PT', 'ES', 'FR', 'DE', 'NO', 'TR', 'UA', 'PL', 'BY', 'RS',
+  'RU', 'MX', 'BY', 'US', 'CO', 'RO', 'AR', 'MA', 'EC', 'BR', 'UA', 'AM', 'BG', 'NG', 'CA', 'DE', 'RS', 'VE',
 ] as const;
 
 describe('country_meta seed', () => {

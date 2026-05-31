@@ -1,18 +1,24 @@
 export type Passport = Readonly<{ iso2: string; demonym: string }>;
 
 export const PASSPORT_DEMONYMS: Readonly<Record<string, string>> = Object.freeze({
-  US: 'American',
+  RU: 'Russian',
   MX: 'Mexican',
-  PT: 'Portuguese',
-  ES: 'Spanish',
-  FR: 'French',
-  DE: 'German',
-  NO: 'Norwegian',
-  TR: 'Turkish',
-  UA: 'Ukrainian',
-  PL: 'Polish',
   BY: 'Belarusian',
+  US: 'American',
+  CO: 'Colombian',
+  RO: 'Romanian',
+  AR: 'Argentine',
+  MA: 'Moroccan',
+  EC: 'Ecuadorian',
+  BR: 'Brazilian',
+  UA: 'Ukrainian',
+  AM: 'Armenian',
+  BG: 'Bulgarian',
+  NG: 'Nigerian',
+  CA: 'Canadian',
+  DE: 'German',
   RS: 'Serbian',
+  VE: 'Venezuelan',
 });
 
 export const DEFAULT_PASSPORT_ISO2: readonly string[] = Object.freeze(
