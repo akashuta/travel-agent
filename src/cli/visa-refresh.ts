@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import type { SqliteDatabase } from '../db/connection.js';
 import { getDatabase } from '../db/connection.js';
+import { runMigrations } from '../db/migrate.js';
 import type { Logger } from '../utils/logger.js';
 import { createLogger } from '../utils/logger.js';
 import { loadEnv } from '../config/env.js';
@@ -140,6 +141,7 @@ export const main = async (): Promise<number> => {
     throw new Error(`no passports resolved; default seed has ${DEFAULT_PASSPORT_ISO2.length}`);
   }
   const live = getDatabase(env.DB_PATH);
+  runMigrations(live);
   const traced = buildTracedAnthropic(env);
   const llmClient = traced.client;
   const slackApp = args.notify ? buildSlackApp(env, logger) : null;
