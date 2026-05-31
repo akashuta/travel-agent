@@ -1,9 +1,11 @@
+import 'dotenv/config';
 import type { SqliteDatabase } from '../db/connection.js';
 import { getDatabase } from '../db/connection.js';
 import type { Logger } from '../utils/logger.js';
 import { createLogger } from '../utils/logger.js';
 import { loadEnv } from '../config/env.js';
 import Anthropic from '@anthropic-ai/sdk';
+import { applyLangSmithEnv, buildTracedAnthropic } from '../integrations/llm.js';
 import { runIngestion } from '../services/visa-ingest/index.js';
 import type { IngestCounts } from '../services/visa-ingest/types.js';
 import {
@@ -131,13 +133,15 @@ export const main = async (): Promise<number> => {
     return 0;
   }
   const env = loadEnv();
+  applyLangSmithEnv(env);
   const logger = createLogger(env);
   const passports = resolvePassports(args.passportsOverride);
   if (passports.length === 0) {
     throw new Error(`no passports resolved; default seed has ${DEFAULT_PASSPORT_ISO2.length}`);
   }
   const live = getDatabase(env.DB_PATH);
-  const llmClient = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
+  const traced = buildTracedAnthropic(env);
+  const llmClient = traced.client;
   const slackApp = args.notify ? buildSlackApp(env, logger) : null;
   const slackPost: SlackPost = async (channel, blocks, fallback) => {
     if (!slackApp) throw new Error('slack app not initialized');
@@ -164,6 +168,7 @@ export const main = async (): Promise<number> => {
     slackPost,
     logger,
   });
+  await traced.flush();
   return 0;
 };
 

@@ -1,6 +1,7 @@
-import Anthropic from '@anthropic-ai/sdk';
+import type Anthropic from '@anthropic-ai/sdk';
 import type { Job, Processor } from 'bullmq';
 import type { HandlerDeps, JobData } from '../types.js';
+import { buildTracedAnthropic } from '../../integrations/llm.js';
 import { runRefresh, type RunRefreshDeps } from '../../cli/visa-refresh.js';
 import { resolvePassports } from '../../cli/visa-refresh/passports.js';
 import type { RefreshReport } from '../../cli/visa-refresh/format.js';
@@ -70,12 +71,12 @@ export const failureBlocks = (runId: string): readonly Readonly<Record<string, u
 ];
 
 export const makeVisaRefreshHandler = (deps: HandlerDeps): Processor<JobData> => {
-  const llmClient = new Anthropic({ apiKey: deps.env.ANTHROPIC_API_KEY });
+  const traced = buildTracedAnthropic(deps.env);
   return async (_job: Job<JobData>): Promise<void> => {
     deps.queries.healthCheck(deps.db);
     const runId = `visa-daily-${new Date().toISOString()}`;
     const report = await runRefresh(
-      visaRefreshRunDeps(deps, { runId, now: () => new Date(), fetchImpl: fetch, llmClient }),
+      visaRefreshRunDeps(deps, { runId, now: () => new Date(), fetchImpl: fetch, llmClient: traced.client }),
     ).catch((err: unknown) => {
       deps.logger.error(
         { event: 'visa_refresh.run_failed', error: err instanceof Error ? err.message : String(err) },
@@ -85,6 +86,7 @@ export const makeVisaRefreshHandler = (deps: HandlerDeps): Processor<JobData> =>
     });
     const groups = expandGroupRules({ db: deps.db, loadGroups: () => loadVisaGroups(), now: () => new Date() });
     deps.logger.info({ event: 'visa_refresh.group_expand', ...groups }, 'visa-refresh group expansion');
+    await traced.flush();
     const channel = deps.env.VISA_REFRESH_NOTIFY_CHANNEL;
     if (deps.slackPost && channel) {
       if (report === null) {
