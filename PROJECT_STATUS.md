@@ -168,6 +168,31 @@ UA→PT `visa_free`, RU→PT `visa_required`, NG→GB `visa_required`, US→FR `
 **safely escalate to the coordinator** — the designed fail-safe, but a data-coverage gap (see
 §6.0.7), not a logic bug.
 
+## 3c. HR web app (reporting + intake) — 2026-05-31
+
+An authenticated React frontend for HR, **served by the existing Fastify service** (no new
+service). It reads live SQLite data and creates bookings through the **same agent flow** the
+Google Sheet intake uses. Spec: `docs/specs/2026-05-31-hr-frontend-mvp.md`; plan:
+`docs/plans/2026-05-31-hr-frontend-mvp.md`; run instructions: `web/README.md`.
+
+- **Backend (root `src/`):** Better Auth at `/api/auth/*` (own tables via auth migration,
+  `src/integrations/auth.ts`), session guard (`src/server/auth-guard.ts`), guarded read+intake
+  routes (`src/server/api/{bookings,dashboard,audit}.ts`), SPA static serving
+  (`src/server/web-static.ts`, `WEB_DIST_PATH`), reporting helpers (`src/db/reporting.ts`),
+  dashboard metric buckets (`src/config/booking-metrics.ts`).
+- **Frontend (`web/`):** React 19 + Vite + TanStack Router/Query + Tailwind. Pages: Login,
+  Dashboard, Bookings, BookingDetail, NewBooking. pnpm workspace (`pnpm-workspace.yaml`).
+- **Auth is invite-only** (signup disabled). Provision: `pnpm web:seed-user <email> <pw> [name]`.
+  Requires `BETTER_AUTH_SECRET` in `.env` (auth boot fails without it).
+- **Run:** dev = `pnpm dev` (backend :3000) + `pnpm --filter web dev` (:5173, proxies `/api`).
+  Served = `pnpm --filter web build` then `pnpm dev` serves `web/dist`. See `web/README.md`.
+- **Out of scope (by design):** real ticket purchase (`orders.create`) and **any
+  booking-status change from the UI** — status writes stay in `state-machine.ts`. RBAC,
+  password-reset email, self-signup, websockets, and retiring the Sheet are all non-goals
+  (spec §3). The Google Sheet remains a parallel intake/reporting surface.
+- **State:** full suite **1011 passed / 2 skipped**, `pnpm typecheck` clean, `web` smoke test
+  (`pnpm --filter web test`) green.
+
 ## 3. What changed in the prior session (the branch this file shipped on)
 
 Four bugs were found by the live run and fixed with TDD. Full suite after:
