@@ -1,5 +1,7 @@
 import type { BookingState, FlightOption } from '../../graph/state.js';
+import type { DuffelOptionSummary } from '../../integrations/duffel-mapper.js';
 import { requireBooking, type PresentationDeps } from './index.js';
+import { summaryToFlightOption } from '../search/shared.js';
 import { handleOption } from './option-branch.js';
 import { handleSelfBook } from './branches.js';
 
@@ -9,14 +11,9 @@ const reconstructOptions = (
 ): readonly FlightOption[] => {
   const latest = deps.queries.getLatestSearch(deps.db, bookingId);
   if (!latest) return [];
-  return deps.queries.getSummariesForSearch(deps.db, latest.id).map((row) => ({
-    id: row.id,
-    carrier: row.airline,
-    priceUsd: row.priceUsd,
-    durationMinutes: 0,
-    segments: row.segments,
-    summary: '',
-  }));
+  return deps.queries.getSummariesForSearch(deps.db, latest.id).map((row) =>
+    summaryToFlightOption(row.id, JSON.parse(row.rawSummaryJson) as DuffelOptionSummary),
+  );
 };
 
 export const buildApplyOption =

@@ -15,6 +15,12 @@ export type FlightOption = {
   durationMinutes: number;
   segments: number;
   summary: string;
+  departAt: string | null;
+  arriveAt: string | null;
+  departIata: string | null;
+  arriveIata: string | null;
+  carryOnIncluded: boolean;
+  checkedBagsIncluded: boolean;
 };
 
 export type VisaStatus = 'no_visa' | 'e_visa' | 'visa_on_arrival' | 'full_visa' | 'unknown';

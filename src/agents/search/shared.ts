@@ -86,6 +86,12 @@ export const summaryToFlightOption = (
   durationMinutes: summary.durationMinutes,
   segments: summary.segments,
   summary: buildFlightSummary(summary),
+  departAt: summary.outboundDeparture || null,
+  arriveAt: summary.outboundArrival || null,
+  departIata: summary.origin || null,
+  arriveIata: summary.destination || null,
+  carryOnIncluded: summary.carryOnIncluded,
+  checkedBagsIncluded: summary.checkedBagsIncluded,
 });
 
 const buildSummaryRow = (
