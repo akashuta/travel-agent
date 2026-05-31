@@ -94,6 +94,18 @@ describe('employee options card — times + baggage', () => {
     expect(text).toContain('→');
   });
 
+  it('renders each option across separate lines, not one collapsed line', () => {
+    const b = buildBooking();
+    const blocks = buildSendBlocks(b, buildState(b, [buildOption()]));
+    const optionText = blocks
+      .map((bl) => (bl as { text?: { text?: string } }).text?.text ?? '')
+      .find((t) => t.includes('*Option 1 — LOT*'));
+    expect(optionText).toBeDefined();
+    expect(optionText).toContain('\n✈');
+    expect(optionText).toContain('\n🕑');
+    expect(optionText).toContain('\n💵');
+  });
+
   it('renders a city + country airport line and drops the redundant Route line', () => {
     const b = buildBooking();
     const blocks = buildSendBlocks(b, buildState(b, [buildOption()]));

@@ -32,7 +32,15 @@ type SlackBlock = Readonly<Record<string, unknown>>;
 
 const section = (text: string): SlackBlock => ({
   type: 'section',
-  text: { type: 'mrkdwn', text: sanitizeText(text, 3000) },
+  text: {
+    type: 'mrkdwn',
+    text: text
+      .split('\n')
+      .map((line) => sanitizeText(line, 1000))
+      .join('\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .slice(0, 3000),
+  },
 });
 
 const divider = (): SlackBlock => ({ type: 'divider' });
