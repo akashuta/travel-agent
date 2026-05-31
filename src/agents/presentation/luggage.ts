@@ -51,6 +51,7 @@ export const buildApplyLuggageChange =
       baggageOutbound: choice,
       baggageReturn: choice,
     });
+    await deps.emitSheetSync?.(b.bookingId);
     const updated: StateBooking = { ...b, baggageOutbound: choice, baggageReturn: choice };
     const core = await deps.search.runCore(updated, 'refresh');
     if (core.kind === 'ok' && core.options.length > 0) {

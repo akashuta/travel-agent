@@ -122,6 +122,7 @@ const buildHarness = (opts: { coreResult?: SearchCoreResult } = {}) => {
   );
   const getLatestSearch = vi.fn(() => searchRow());
   const getSummariesForSearch = vi.fn(() => [summaryRow()]);
+  const emitSheetSync = vi.fn<(bookingId: string) => Promise<void>>(async () => undefined);
   const deps: PresentationDeps = {
     db: {} as PresentationDeps['db'],
     queries: {
@@ -138,12 +139,13 @@ const buildHarness = (opts: { coreResult?: SearchCoreResult } = {}) => {
     llm: { parseOptionChoice: llm.parseOptionChoice },
     search: { refresh: vi.fn() as never, runCore } as unknown as PresentationDeps['search'],
     stateMachine: { transition },
+    emitSheetSync,
     ids: { newId: () => 'id_1' },
     clock: { nowIso: () => '2026-05-14T10:00:00.000Z' },
     logger: silentLogger(),
   };
   onTestFinished(() => vi.clearAllMocks());
-  return { deps, slack, transition, updateBookingFields, runCore, getLatestSearch, getSummariesForSearch };
+  return { deps, slack, transition, updateBookingFields, runCore, getLatestSearch, getSummariesForSearch, emitSheetSync };
 };
 
 describe('applyLuggageChange — happy path', () => {
@@ -164,6 +166,7 @@ describe('applyLuggageChange — happy path', () => {
     expect(h.transition).not.toHaveBeenCalled();
     const txt = JSON.stringify(h.slack.sendEmployeeDm.mock.calls[0]?.[1]);
     expect(txt).toContain('Checked bag');
+    expect(h.emitSheetSync).toHaveBeenCalledWith('bk_1');
   });
 });
 
@@ -179,6 +182,7 @@ describe('applyLuggageChange — zero result', () => {
     const allText = h.slack.sendEmployeeDm.mock.calls.map((c) => JSON.stringify(c[1])).join('\n');
     expect(allText).toContain('No flights matched that baggage option');
     expect(h.getLatestSearch).toHaveBeenCalled();
+    expect(h.emitSheetSync).toHaveBeenCalledWith('bk_1');
   });
 });
 
@@ -196,6 +200,7 @@ describe('applyLuggageChange — drift guard', () => {
     expect(h.updateBookingFields).not.toHaveBeenCalled();
     expect(h.runCore).not.toHaveBeenCalled();
     expect(h.slack.sendEmployeeDm).not.toHaveBeenCalled();
+    expect(h.emitSheetSync).not.toHaveBeenCalled();
     expect(h.transition).not.toHaveBeenCalled();
   });
 });

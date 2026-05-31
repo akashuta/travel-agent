@@ -34,6 +34,7 @@ export type AssembleInput = Readonly<{
   ids: Readonly<{ newId: () => string }>;
   clock: Readonly<{ nowIso: () => string }>;
   logger: Logger;
+  emitSheetSync?: (bookingId: string) => Promise<void>;
 }>;
 
 export const buildIds = (): Readonly<{ newId: () => string }> =>
@@ -51,7 +52,7 @@ const parseAttemptQueries = Object.freeze({
 const searchReadQueries = Object.freeze({ getLatestSearch, getSummariesForSearch });
 
 export const assembleAgentDeps = (input: AssembleInput): BuildAgentsDeps => {
-  const { db, ports, transition, resolver, ids, clock, logger } = input;
+  const { db, ports, transition, resolver, ids, clock, logger, emitSheetSync } = input;
   const stateMachine = Object.freeze({ transition });
 
   const searchDeps = Object.freeze({
@@ -110,6 +111,7 @@ export const assembleAgentDeps = (input: AssembleInput): BuildAgentsDeps => {
       llm: { parseOptionChoice: ports.llm.parseOptionChoice },
       search,
       stateMachine,
+      emitSheetSync,
       ids,
       clock,
       logger,

@@ -83,6 +83,7 @@ export type PresentationDeps = Readonly<{
   llm: Pick<LlmPort, 'parseOptionChoice'>;
   search: PresentationSearch;
   stateMachine: Readonly<{ transition: PresentationTransition }>;
+  emitSheetSync?: (bookingId: string) => Promise<void>;
   ids: Readonly<{ newId: () => string }>;
   clock: Readonly<{ nowIso: () => string }>;
   logger: Logger;

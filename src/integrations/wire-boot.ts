@@ -63,6 +63,7 @@ export const buildWiredAgents = (input: WireBootInput): AgentNodes => {
     ids: buildIds(),
     clock: buildClock(),
     logger,
+    emitSheetSync,
   });
   return buildAgentNodes(logger, deps);
 };
