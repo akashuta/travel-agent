@@ -35,6 +35,23 @@ export type TracedAnthropic = Readonly<{
   flush: () => Promise<void>;
 }>;
 
+const TRACE_FLUSH_TIMEOUT_MS = 15_000;
+
+export const flushWithTimeout = (
+  flush: () => Promise<unknown>,
+  ms: number = TRACE_FLUSH_TIMEOUT_MS,
+): Promise<void> => {
+  const done = Promise.resolve()
+    .then(flush)
+    .then(() => undefined)
+    .catch(() => undefined);
+  const timer = new Promise<void>((resolve) => {
+    const handle = setTimeout(resolve, ms);
+    if (typeof handle.unref === 'function') handle.unref();
+  });
+  return Promise.race([done, timer]);
+};
+
 export const buildTracedAnthropic = (env: Env): TracedAnthropic => {
   const base = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
   if (!env.LANGSMITH_API_KEY) {
@@ -45,5 +62,8 @@ export const buildTracedAnthropic = (env: Env): TracedAnthropic => {
     client: lsClient,
     project_name: env.LANGSMITH_PROJECT,
   }) as unknown as Anthropic;
-  return Object.freeze({ client, flush: () => lsClient.awaitPendingTraceBatches() });
+  return Object.freeze({
+    client,
+    flush: () => flushWithTimeout(() => lsClient.awaitPendingTraceBatches()),
+  });
 };
