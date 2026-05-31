@@ -89,11 +89,25 @@ const copyTransitRules = (live: SqliteDatabase, scratch: SqliteDatabase): void =
   tx(rows);
 };
 
+const copyIngestPages = (live: SqliteDatabase, scratch: SqliteDatabase): void => {
+  const rows = live
+    .prepare('SELECT passport_iso2, source_url, etag, content_hash, last_run_at FROM visa_ingest_pages')
+    .all() as readonly { passport_iso2: string; source_url: string; etag: string | null; content_hash: string; last_run_at: string }[];
+  const stmt = scratch.prepare(
+    'INSERT INTO visa_ingest_pages (passport_iso2, source_url, etag, content_hash, last_run_at) VALUES (?, ?, ?, ?, ?)',
+  );
+  const tx = scratch.transaction((batch: typeof rows) => {
+    batch.forEach((r) => stmt.run(r.passport_iso2, r.source_url, r.etag, r.content_hash, r.last_run_at));
+  });
+  tx(rows);
+};
+
 export const cloneToScratch = (live: SqliteDatabase): SqliteDatabase => {
   const scratch = openDatabase(':memory:');
   runMigrations(scratch);
   copyCountryMeta(live, scratch);
   copyVisaRules(live, scratch);
   copyTransitRules(live, scratch);
+  copyIngestPages(live, scratch);
   return scratch;
 };

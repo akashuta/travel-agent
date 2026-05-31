@@ -34,6 +34,7 @@ type IngestionDeps = Readonly<{
   userAgent: string;
   sleepMs: number;
   quarantineDir: string;
+  llmModel?: string;
 }>;
 
 export type RunRefreshDeps = Readonly<{
@@ -77,6 +78,9 @@ export const runRefresh = async (deps: RunRefreshDeps): Promise<RefreshReport> =
       rowsUnchanged: counts.rowsUnchanged,
       rowsSkippedHumanVerified: counts.rowsSkippedHumanVerified,
       rowsQuarantined: counts.rowsQuarantined,
+      pagesSkipped: counts.pagesSkipped,
+      zeroRowPassports: counts.zeroRowPassports,
+      failedPassports: counts.failedPassports,
       durationMs: counts.durationMs,
     },
   });
@@ -153,6 +157,7 @@ export const main = async (): Promise<number> => {
       userAgent: 'travel-agent/visa-refresh',
       sleepMs: 1_000,
       quarantineDir: 'data/quarantine',
+      llmModel: env.VISA_INGEST_MODEL,
     },
     stdout: (text) => process.stdout.write(`${text}\n`),
     notifyChannel: env.VISA_REFRESH_NOTIFY_CHANNEL,

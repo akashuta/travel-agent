@@ -9,6 +9,9 @@ export type RefreshTotals = Readonly<{
   rowsUnchanged: number;
   rowsSkippedHumanVerified: number;
   rowsQuarantined: number;
+  pagesSkipped: number;
+  zeroRowPassports: readonly string[];
+  failedPassports: readonly string[];
   durationMs: number;
 }>;
 
@@ -90,7 +93,9 @@ const passportBlock = (passport: string, g: ByPassport): string => {
 const totalsLine = (report: RefreshReport): string => {
   const t = report.totals;
   const visa = report.visa;
-  return `totals: added=${visa.added.length} changed=${visa.changed.length} removed=${visa.removed.length} unchanged=${t.rowsUnchanged} skippedHumanVerified=${t.rowsSkippedHumanVerified} quarantined=${t.rowsQuarantined}  durationMs=${t.durationMs}`;
+  const zero = t.zeroRowPassports.length === 0 ? '-' : t.zeroRowPassports.join('+');
+  const failed = t.failedPassports.length === 0 ? '-' : t.failedPassports.join('+');
+  return `totals: added=${visa.added.length} changed=${visa.changed.length} removed=${visa.removed.length} unchanged=${t.rowsUnchanged} skippedHumanVerified=${t.rowsSkippedHumanVerified} quarantined=${t.rowsQuarantined} pagesSkipped=${t.pagesSkipped} zeroRows=${zero} failed=${failed}  durationMs=${t.durationMs}`;
 };
 
 export const formatStdout = (report: RefreshReport): string => {

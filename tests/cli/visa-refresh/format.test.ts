@@ -33,6 +33,9 @@ const emptyReport = (): RefreshReport => ({
     rowsUnchanged: 0,
     rowsSkippedHumanVerified: 0,
     rowsQuarantined: 0,
+    pagesSkipped: 0,
+    zeroRowPassports: [],
+    failedPassports: [],
     durationMs: 0,
   },
 });
