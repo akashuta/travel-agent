@@ -8,6 +8,7 @@ import {
   type FlightOptionBlock,
   type SlackBlock,
 } from '../../integrations/slack-blocks.js';
+import { baggageLabel, timeLabel } from './flight-detail.js';
 
 const formatPrice = (usd: number): string => `$${Math.round(usd)}`;
 
@@ -32,7 +33,8 @@ const toOptionBlock = (
   durationLabel: `${Math.floor(option.durationMinutes / 60)}h${(option.durationMinutes % 60).toString().padStart(2, '0')}m`,
   priceLabel: formatPrice(option.priceUsd),
   stopsLabel: option.segments <= 1 ? 'non-stop' : `${option.segments - 1} stop(s)`,
-  baggageLabel: 'see itinerary',
+  baggageLabel: baggageLabel(option.carryOnIncluded, option.checkedBagsIncluded),
+  timeLabel: timeLabel(option.departAt, option.arriveAt, option.departIata, option.arriveIata),
   visaNote: visa,
   operatingCarrierNote: null,
 });
