@@ -68,6 +68,9 @@ const base = z.object({
   VISA_REFRESH_NOTIFY_CHANNEL: z.string().min(1).optional(),
   VISA_INGEST_MODEL: z.string().min(1).default('claude-haiku-4-5'),
   VISA_REFRESH_CRON: z.string().min(1).default('0 4 * * *'),
+  BETTER_AUTH_SECRET: z.string().min(1).optional(),
+  WEB_ORIGIN: z.string().min(1).default('http://localhost:5173'),
+  WEB_DIST_PATH: z.string().min(1).default('./web/dist'),
 });
 
 const envSchema = base.superRefine((value, ctx) => {
@@ -85,10 +88,12 @@ export type Env = Readonly<z.infer<typeof envSchema>>;
 const formatIssues = (issues: readonly z.core.$ZodIssue[]): string =>
   issues.map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`).join('; ');
 
-export const loadEnv = (source: NodeJS.ProcessEnv = process.env): Env => {
-  const result = envSchema.safeParse(source);
+export const parseEnv = (raw: NodeJS.ProcessEnv | Record<string, unknown>): Env => {
+  const result = envSchema.safeParse(raw);
   if (!result.success) {
     throw new Error(`Invalid environment configuration — ${formatIssues(result.error.issues)}`);
   }
   return Object.freeze(result.data);
 };
+
+export const loadEnv = (source: NodeJS.ProcessEnv = process.env): Env => parseEnv(source);
