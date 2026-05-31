@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { FormEventHandler } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { signIn } from '../auth';
 
@@ -8,7 +9,7 @@ export const Login = () => {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
 
-  const onSubmit = async (e: React.FormEvent) => {
+  const onSubmit: FormEventHandler<HTMLFormElement> = async (e) => {
     e.preventDefault();
     const res = await signIn.email({ email, password });
     if (res.error) setError('Invalid credentials');
