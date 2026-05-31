@@ -38,6 +38,9 @@ export type IngestCounts = Readonly<{
   rowsUnchanged: number;
   rowsSkippedHumanVerified: number;
   rowsQuarantined: number;
+  pagesSkipped: number;
+  zeroRowPassports: readonly string[];
+  failedPassports: readonly string[];
   durationMs: number;
 }>;
 

@@ -5,6 +5,11 @@ import { fetchPassportTable } from './fetch.js';
 import { buildNormalizeRows, type FailedRow } from './normalize.js';
 import { appendQuarantine } from './quarantine.js';
 import { writeRows } from './write.js';
+import {
+  getIngestPage,
+  upsertIngestPage,
+  touchPassportRules,
+} from '../../db/visa-ingest-pages.js';
 import type { IngestCounts, QuarantineEntry, WriteCounts } from './types.js';
 
 export type Passport = Readonly<{ iso2: string; demonym: string }>;
@@ -26,12 +31,7 @@ export type IngestionOpts = Readonly<{
   passports: readonly Passport[];
 }>;
 
-const ZERO_WRITE: WriteCounts = {
-  inserted: 0,
-  changed: 0,
-  unchanged: 0,
-  skippedHumanVerified: 0,
-};
+const ZERO_WRITE: WriteCounts = { inserted: 0, changed: 0, unchanged: 0, skippedHumanVerified: 0 };
 
 const sumWrite = (a: WriteCounts, b: WriteCounts): WriteCounts => ({
   inserted: a.inserted + b.inserted,
@@ -46,15 +46,17 @@ const toQuarantineEntries = (
   passportIso2: string,
   at: string,
 ): readonly QuarantineEntry[] =>
-  failed.map((f) => ({
-    runId,
-    passportCountry: passportIso2,
-    rawInput: f.row,
-    error: f.error,
-    at,
-  }));
+  failed.map((f) => ({ runId, passportCountry: passportIso2, rawInput: f.row, error: f.error, at }));
 
-type PassportTotals = Readonly<{ write: WriteCounts; quarantined: number }>;
+type PassportTotals = Readonly<{
+  write: WriteCounts;
+  quarantined: number;
+  skipped: boolean;
+  zeroRows: boolean;
+  failed: boolean;
+}>;
+
+const ZERO_TOTALS: PassportTotals = { write: ZERO_WRITE, quarantined: 0, skipped: false, zeroRows: false, failed: false };
 
 const processPassport = async (
   deps: IngestionDeps,
@@ -62,22 +64,65 @@ const processPassport = async (
   normalize: ReturnType<typeof buildNormalizeRows>,
   p: Passport,
 ): Promise<PassportTotals> => {
-  const { rows } = await fetchPassportTable(
-    {
-      fetchImpl: deps.fetchImpl,
-      logger: deps.logger,
-      sleepMs: deps.sleepMs,
-      userAgent: deps.userAgent,
-    },
+  const nowIso = deps.now().toISOString();
+  const page = getIngestPage(deps.db, p.iso2);
+  const fetched = await fetchPassportTable(
+    { fetchImpl: deps.fetchImpl, logger: deps.logger, sleepMs: deps.sleepMs, userAgent: deps.userAgent },
     p.iso2,
     p.demonym,
+    page?.etag ?? null,
   );
-  const { ok, failed } = await normalize(p.iso2, rows);
+  const unchanged = fetched.notModified || (page !== null && fetched.contentHash === page.content_hash);
+  if (unchanged) {
+    touchPassportRules(deps.db, p.iso2, nowIso);
+    upsertIngestPage(deps.db, {
+      passport_iso2: p.iso2,
+      source_url: fetched.sourceUrl,
+      etag: fetched.etag ?? page?.etag ?? null,
+      content_hash: fetched.contentHash ?? page?.content_hash ?? '',
+      last_run_at: nowIso,
+    });
+    return { ...ZERO_TOTALS, skipped: true };
+  }
+  const { ok, failed } = await normalize(p.iso2, fetched.rows);
   const write = writeRows({ db: deps.db, logger: deps.logger, now: deps.now }, runId, ok);
-  const entries = toQuarantineEntries(failed, runId, p.iso2, deps.now().toISOString());
-  await appendQuarantine(entries, runId, deps.quarantineDir);
-  return { write, quarantined: failed.length };
+  await appendQuarantine(toQuarantineEntries(failed, runId, p.iso2, nowIso), runId, deps.quarantineDir);
+  upsertIngestPage(deps.db, {
+    passport_iso2: p.iso2,
+    source_url: fetched.sourceUrl,
+    etag: fetched.etag,
+    content_hash: fetched.contentHash ?? '',
+    last_run_at: nowIso,
+  });
+  return { write, quarantined: failed.length, skipped: false, zeroRows: fetched.rows.length === 0, failed: false };
 };
+
+const safeProcess = async (
+  deps: IngestionDeps,
+  runId: string,
+  normalize: ReturnType<typeof buildNormalizeRows>,
+  p: Passport,
+): Promise<PassportTotals> => {
+  try {
+    return await processPassport(deps, runId, normalize, p);
+  } catch (err) {
+    deps.logger.warn(
+      { event: 'visa_ingest.passport_failed', runId, passport: p.iso2, error: err instanceof Error ? err.message : String(err) },
+      'visa_ingest.passport_failed',
+    );
+    return { ...ZERO_TOTALS, failed: true };
+  }
+};
+
+type Acc = Readonly<{
+  write: WriteCounts;
+  quarantined: number;
+  pagesSkipped: number;
+  zeroRowPassports: readonly string[];
+  failedPassports: readonly string[];
+}>;
+
+const INITIAL_ACC: Acc = { write: ZERO_WRITE, quarantined: 0, pagesSkipped: 0, zeroRowPassports: [], failedPassports: [] };
 
 export const runIngestion = async (
   deps: IngestionDeps,
@@ -85,31 +130,33 @@ export const runIngestion = async (
 ): Promise<IngestCounts> => {
   const startedAt = Date.now();
   const normalize = buildNormalizeRows(deps.llmClient, deps.llmModel);
-  const initial: PassportTotals = { write: ZERO_WRITE, quarantined: 0 };
-  const totals = await opts.passports.reduce<Promise<PassportTotals>>(
+  const acc = await opts.passports.reduce<Promise<Acc>>(
     (accP, p) =>
-      accP.then(async (acc) => {
-        const t = await processPassport(deps, opts.runId, normalize, p);
+      accP.then(async (a) => {
+        const t = await safeProcess(deps, opts.runId, normalize, p);
         return {
-          write: sumWrite(acc.write, t.write),
-          quarantined: acc.quarantined + t.quarantined,
+          write: sumWrite(a.write, t.write),
+          quarantined: a.quarantined + t.quarantined,
+          pagesSkipped: a.pagesSkipped + (t.skipped ? 1 : 0),
+          zeroRowPassports: t.zeroRows ? [...a.zeroRowPassports, p.iso2] : a.zeroRowPassports,
+          failedPassports: t.failed ? [...a.failedPassports, p.iso2] : a.failedPassports,
         };
       }),
-    Promise.resolve(initial),
+    Promise.resolve(INITIAL_ACC),
   );
   const counts: IngestCounts = {
     passportsProcessed: opts.passports.length,
-    rowsInserted: totals.write.inserted,
-    rowsChanged: totals.write.changed,
-    rowsUnchanged: totals.write.unchanged,
-    rowsSkippedHumanVerified: totals.write.skippedHumanVerified,
-    rowsQuarantined: totals.quarantined,
+    rowsInserted: acc.write.inserted,
+    rowsChanged: acc.write.changed,
+    rowsUnchanged: acc.write.unchanged,
+    rowsSkippedHumanVerified: acc.write.skippedHumanVerified,
+    rowsQuarantined: acc.quarantined,
+    pagesSkipped: acc.pagesSkipped,
+    zeroRowPassports: acc.zeroRowPassports,
+    failedPassports: acc.failedPassports,
     durationMs: Date.now() - startedAt,
   };
-  deps.logger.info(
-    { event: 'visa_ingest.run', runId: opts.runId, ...counts },
-    'visa_ingest.run',
-  );
+  deps.logger.info({ event: 'visa_ingest.run', runId: opts.runId, ...counts }, 'visa_ingest.run');
   return counts;
 };
 
