@@ -321,10 +321,13 @@ warns the index is stale, run `npx gitnexus analyze` (or the global `gitnexus` b
 5. **`confirmedFlightDetails` sheet column is writable but never written.** Populate it on
    `Purchased` so the coordinator sees the booked flight in the Sheet (today only
    `status`/`escalationReason`/baggage are synced via `buildSheetSync`).
-6. ✅ **DONE — visa subsystem (TBA-32..39) is merged** (see §3b). FOLLOW-UP: surface the
-   deeper visa rule fields (max-stay, passport validity, return-ticket required) on the
-   employee/coordinator cards — today only `required/status/notes` reach `booking.visaStatus`.
-   Also confirm HR/legal sign-off on the bilingual disclaimer copy before production.
+6. ✅ **DONE — visa subsystem (TBA-32..39) is merged** (see §3b), and the **deeper visa
+   fields (max-stay, passport validity, return/onward-ticket) are now surfaced** on the
+   employee visa DM, the coordinator visa-escalation card, and the purchase card —
+   `visaDetailLines` in `src/services/visa-label.ts`; `VisaCheckOutcome` (sherpa) and
+   `VisaCheckResult` (state) widened; `runVisaStep` persists them so they survive to purchase.
+   Employee visa `notes`/`sourceUrl` are now sanitized (were raw — PII audit fix). FOLLOW-UP:
+   confirm HR/legal sign-off on the bilingual disclaimer copy before production.
 
 7. **Visa data-coverage gaps (not a bug).** The ingested `visa_rules` cover most pairs, but
    some common routes have no row and fall back to `confidence=unknown` → escalate to the
