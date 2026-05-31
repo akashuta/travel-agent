@@ -10,8 +10,15 @@ export type SheetSyncDeps = Readonly<{
   logger: Logger;
 }>;
 
-const writableFor = (status: string, escalationReason: string | null): AgentWritableFields =>
-  escalationReason && escalationReason.length > 0 ? { status, escalationReason } : { status };
+const writableFor = (
+  status: string,
+  escalationReason: string | null,
+  baggageOutbound: string,
+  baggageReturn: string,
+): AgentWritableFields => {
+  const base: AgentWritableFields = { status, baggageOutbound, baggageReturn };
+  return escalationReason && escalationReason.length > 0 ? { ...base, escalationReason } : base;
+};
 
 export const buildSheetSync =
   (deps: SheetSyncDeps) =>
@@ -29,5 +36,13 @@ export const buildSheetSync =
       );
       return;
     }
-    await deps.sheets.updateRow(loc.rowNumber, writableFor(booking.status, booking.escalationReason));
+    await deps.sheets.updateRow(
+      loc.rowNumber,
+      writableFor(
+        booking.status,
+        booking.escalationReason,
+        booking.baggageOutbound,
+        booking.baggageReturn,
+      ),
+    );
   };

@@ -18,7 +18,23 @@ describe('buildSheetSync', () => {
     await sync(booking.bookingId);
 
     expect(sheets.findRowByEmployeeId).toHaveBeenCalledWith(booking.employeeId);
-    expect(sheets.updateRow).toHaveBeenCalledWith(5, { status: 'Pending' });
+    expect(sheets.updateRow).toHaveBeenCalledWith(5, expect.objectContaining({ status: 'Pending' }));
+  });
+
+  it('writes the persisted baggage choice to the row', async () => {
+    const { db } = freshTempDb();
+    const booking = insertBooking(db, sampleBooking({ ppApproved: 'yes' }));
+    updateBookingFields(db, booking.bookingId, { baggageOutbound: 'checked', baggageReturn: 'checked' });
+    const sheets = createSheetsFake();
+    sheets.findRowByEmployeeId.mockResolvedValueOnce({ rowNumber: 9, trigger: '' });
+    const sync = buildSheetSync({ db, sheets, logger });
+
+    await sync(booking.bookingId);
+
+    expect(sheets.updateRow).toHaveBeenCalledWith(
+      9,
+      expect.objectContaining({ baggageOutbound: 'checked', baggageReturn: 'checked' }),
+    );
   });
 
   it('includes escalationReason when the booking has one persisted', async () => {
