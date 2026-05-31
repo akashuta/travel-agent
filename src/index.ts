@@ -28,6 +28,7 @@ import { createQueues } from './jobs/queues.js';
 import { type QueriesShim, type StateMachineShim } from './jobs/types.js';
 import { getDatabase, type SqliteDatabase } from './db/connection.js';
 import { runMigrations, setupCheckpointer } from './db/migrate.js';
+import { seedCountryMeta } from './db/country-meta.js';
 import * as realQueries from './db/queries.js';
 import * as realStateMachine from './services/state-machine.js';
 import { registerShutdown, type ShutdownStep } from './lifecycle/shutdown.js';
@@ -104,8 +105,9 @@ export const boot = async (): Promise<BootHandles> => {
 
   const db = getDatabase(env.DB_PATH);
   runMigrations(db);
+  const seededCountries = seedCountryMeta(db);
   await setupCheckpointer(db);
-  logger.info({ event: 'db-ready', path: env.DB_PATH }, 'sqlite migrations applied');
+  logger.info({ event: 'db-ready', path: env.DB_PATH, seededCountries }, 'sqlite migrations applied');
 
   const sheetId = env.GOOGLE_SHEET_ID;
   const saJson = env.GOOGLE_SERVICE_ACCOUNT_JSON;
