@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import type { Auth } from '../integrations/auth.js';
 import { getDatabase } from '../db/connection.js';
 import { runMigrations } from '../db/migrate.js';
