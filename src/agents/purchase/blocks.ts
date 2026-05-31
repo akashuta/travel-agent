@@ -5,6 +5,7 @@ import type {
 } from '../../graph/state.js';
 import { buildCoordinatorActions } from '../../integrations/slack-blocks.js';
 import { sanitizeText } from '../../utils/sanitize.js';
+import { baggageLabel, timeLabel } from '../presentation/flight-detail.js';
 
 type SlackBlock = Readonly<Record<string, unknown>>;
 
@@ -18,6 +19,11 @@ const priceLabel = (usd: number): string => `$${Math.round(usd)}`;
 const sheetsLine = (b: StateBooking): string =>
   `<sheets://bookings/${b.bookingId}|Open booking row>`;
 
+const timeLine = (fresh: FlightOption): string => {
+  const label = timeLabel(fresh.departAt, fresh.arriveAt, fresh.departIata, fresh.arriveIata);
+  return label ? `\n• Times: ${sanitizeText(label)}` : '';
+};
+
 export const buildCoordinatorPurchaseBlocks = (
   b: StateBooking,
   fresh: FlightOption,
@@ -26,7 +32,7 @@ export const buildCoordinatorPurchaseBlocks = (
     `*Purchase required* — booking \`${b.bookingId}\` (employee \`${b.employeeId}\`)`,
   ),
   section(
-    `• Route: ${sanitizeText(fresh.summary)}\n• Carrier: *${sanitizeText(fresh.carrier)}*\n• Price: *${priceLabel(fresh.priceUsd)}*\n• Baggage outbound: ${b.baggageOutbound}\n• Baggage return: ${b.baggageReturn}\n• Dates: ${b.dates.from}${b.dates.return ? ` / return ${b.dates.return}` : ''}\n• ${sheetsLine(b)}`,
+    `• Route: ${sanitizeText(fresh.summary)}\n• Carrier: *${sanitizeText(fresh.carrier)}*${timeLine(fresh)}\n• Price: *${priceLabel(fresh.priceUsd)}*\n• Baggage: ${baggageLabel(fresh.carryOnIncluded, fresh.checkedBagsIncluded)}\n• Dates: ${b.dates.from}${b.dates.return ? ` / return ${b.dates.return}` : ''}\n• ${sheetsLine(b)}`,
   ),
   section(
     'Please enter card + passport off-system to complete the purchase. No card/passport fields are stored in our system.',

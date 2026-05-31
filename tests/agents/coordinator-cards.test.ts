@@ -35,6 +35,19 @@ describe('coordinator cards carry decision buttons', () => {
     expect(actionIdsIn(buildCoordinatorPurchaseBlocks(b, fresh))).toEqual([SLACK_ACTIONS.markPurchased]);
   });
 
+  it('purchase card shows flight times + real baggage', () => {
+    const fresh = {
+      id: 'o1', carrier: 'LOT', priceUsd: 500, durationMinutes: 200, segments: 1, summary: 'KBP-LIS',
+      departAt: '2026-07-01T08:15:00Z', arriveAt: '2026-07-01T11:35:00Z',
+      departIata: 'KBP', arriveIata: 'LIS',
+      carryOnIncluded: true, checkedBagsIncluded: true,
+    } as unknown as FlightOption;
+    const text = sectionText(buildCoordinatorPurchaseBlocks(b, fresh));
+    expect(text).toContain('08:15');
+    expect(text).toContain('11:35');
+    expect(text).toContain('Checked bag');
+  });
+
   it('receipt-parsed card has mark-reimbursed', () => {
     const data = { amountUsd: 480, currency: 'USD', vendor: 'Iberia', capturedAt: '2026-05-12' } as unknown as ReceiptData;
     expect(actionIdsIn(buildReceiptParsedBlocks(b, data))).toEqual([SLACK_ACTIONS.markReimbursed]);
