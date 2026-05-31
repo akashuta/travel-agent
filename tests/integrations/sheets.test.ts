@@ -89,6 +89,16 @@ describe('sheets client', () => {
     ]);
   });
 
+  it('updateRow escapes leading formula characters (sheet-injection guard)', async () => {
+    const { api, batchUpdate } = buildApi();
+    const client = buildSheetsClient(api, 'sheet-123');
+    await client.updateRow(5, { confirmedFlightDetails: '=HYPERLINK("evil","x")' });
+    const data = lastCall<BatchUpdateParams>(batchUpdate).requestBody.data as readonly {
+      values: readonly (readonly string[])[];
+    }[];
+    expect(data[0]!.values[0]![0]).toBe("'=HYPERLINK(\"evil\",\"x\")");
+  });
+
   it('updateRow with empty patch is a no-op', async () => {
     const { api, batchUpdate } = buildApi();
     const client = buildSheetsClient(api, 'sheet-123');

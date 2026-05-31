@@ -100,7 +100,7 @@ const updateRow =
     if (writable.length === 0) return;
     const data = writable.map(([col, value]) => ({
       range: cellRange(SHEETS_TABS.bookings, col, rowNumber),
-      values: [[value]],
+      values: [[guardFormula(value)]],
     }));
     await deps.api.spreadsheets.values.batchUpdate({
       spreadsheetId: deps.spreadsheetId,
