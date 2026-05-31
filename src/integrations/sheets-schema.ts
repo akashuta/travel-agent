@@ -97,6 +97,37 @@ export type AgentWritableFields = Partial<
   >
 >;
 
+export const BOOKING_COLUMN_LABELS: Readonly<Record<BookingColumn, string>> = Object.freeze({
+  employeeId: 'Employee Slack ID',
+  employeeName: 'Employee name',
+  email: 'Email',
+  slackHandle: 'Slack handle',
+  department: 'Department',
+  team: 'Team',
+  departureCity: 'Departure city',
+  departureAirportPref: 'Departure airport (pref)',
+  destination: 'Destination',
+  departureFrom: 'Depart date (from)',
+  departureTo: 'Depart date (to)',
+  returnDate: 'Return date',
+  returnCity: 'Return city',
+  returnAirportPref: 'Return airport (pref)',
+  passportCountry: 'Passport country',
+  baggageOutbound: 'Baggage outbound',
+  baggageReturn: 'Baggage return',
+  arrivalConstraint: 'Arrival constraint',
+  departureConstraint: 'Departure constraint',
+  plus1: '+1 traveller',
+  ppApproved: 'PP approved',
+  notes: 'Notes',
+  escalationReason: 'Escalation reason',
+  assignedCoordinator: 'Assigned coordinator',
+  trigger: 'Trigger',
+  status: 'Status',
+  bookingLink: 'Booking link',
+  confirmedFlightDetails: 'Confirmed flight details',
+});
+
 export type TripConfig = Readonly<{
   coordinatorPrompt: string;
   budgetCapUsd: number;

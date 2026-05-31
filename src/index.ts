@@ -17,6 +17,7 @@ import { buildJobsPort, buildSheetsPort } from './integrations/wire.js';
 import { buildSheetsApi, buildSheetsClient } from './integrations/sheets.js';
 import { stubSheetsPort } from './integrations/stub-ports.js';
 import { buildSheetSync } from './services/sheet-sync.js';
+import { makeEnsureBookingsHeader } from './integrations/sheets-header.js';
 import type { SheetsPort } from './integrations/ports.js';
 import type { RunBooking } from './server/dev-bookings.js';
 import { DEFAULT_PORT } from './config/constants.js';
@@ -109,12 +110,21 @@ export const boot = async (): Promise<BootHandles> => {
   const sheetId = env.GOOGLE_SHEET_ID;
   const saJson = env.GOOGLE_SERVICE_ACCOUNT_JSON;
   const sheetsReady = Boolean(sheetId && saJson);
+  const sheetsApi = sheetsReady ? buildSheetsApi(env) : null;
   const sheetsPort: SheetsPort =
-    sheetId && saJson
-      ? buildSheetsPort(buildSheetsClient(buildSheetsApi(env), sheetId))
+    sheetsApi && sheetId
+      ? buildSheetsPort(buildSheetsClient(sheetsApi, sheetId))
       : stubSheetsPort(logger);
   const emitSheetSync = sheetsReady ? buildSheetSync({ db, sheets: sheetsPort, logger }) : sheetSyncNoop;
   logger.info({ event: 'sheets-wired', real: sheetsReady }, 'sheets port resolved');
+  if (sheetsApi && sheetId) {
+    await makeEnsureBookingsHeader(sheetsApi, sheetId)().catch((err: unknown) =>
+      logger.warn(
+        { event: 'bookings-header.failed', err: err instanceof Error ? err.message : String(err) },
+        'could not ensure Bookings header row',
+      ),
+    );
+  }
 
   const llm = buildLlmClients(env);
   logger.info({ event: 'llm-ready', model: llm.chatAnthropic.model }, 'llm clients constructed');
