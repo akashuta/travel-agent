@@ -66,6 +66,8 @@ const base = z.object({
   JOB_MAX_ATTEMPTS: positiveIntFromString(3),
   VISA_VERIFY_NOTIFY_CHANNEL: z.string().min(1).optional(),
   VISA_REFRESH_NOTIFY_CHANNEL: z.string().min(1).optional(),
+  VISA_INGEST_MODEL: z.string().min(1).default('claude-haiku-4-5'),
+  VISA_REFRESH_CRON: z.string().min(1).default('0 4 * * *'),
 });
 
 const envSchema = base.superRefine((value, ctx) => {

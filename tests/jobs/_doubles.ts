@@ -61,6 +61,8 @@ export const buildFakeEnv = (overrides: Partial<Env> = {}): Env =>
     RECEIPT_REMINDER_DELAY_MS: 4_000,
     RECEIPT_ESCALATION_DELAY_MS: 5_000,
     WORKERS_ENABLED: true,
+    VISA_INGEST_MODEL: 'claude-haiku-4-5',
+    VISA_REFRESH_CRON: '0 4 * * *',
     ...overrides,
   }) as unknown as Env;
 
