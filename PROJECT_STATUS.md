@@ -4,10 +4,21 @@
 > project stands, what is verified working, what is still stubbed/broken, the key
 > code paths, how to run it locally, and the prioritized remaining work.
 >
-> **Last updated:** 2026-05-31 · **Branch of record:** `main` (HEAD `319424d`) + the
-> branch that introduced this file. · **Source of truth for scope:**
-> `Travel_Booking_Agent_Epic_v3.md`. · **Human-language overview (RU):**
-> `docs/system-overview-ru.md`.
+> **Last updated:** 2026-05-31 (session 2, post visa-merge) · **Branch of record:** `main`
+> (origin HEAD `9010633` — the **visa stack TBA-32..39 is now merged** — plus one local
+> docs commit). · **Source of truth for scope:** `Travel_Booking_Agent_Epic_v3.md`. ·
+> **Human-language overview (RU):** `docs/system-overview-ru.md`.
+>
+> **Session 2 added:** enriched + multi-line Slack cards (flight times, real baggage,
+> employee name/title), employee baggage toggle (status-neutral re-search), visa-required
+> E2E, Bookings sheet header row at boot, `visaStatus` persistence. Details in §3a.
+>
+> **Two earlier blockers are now CLEARED:** (1) the Slack `users:read` scope is live after
+> the app reinstall — `users.info` returns real name + title (verified: "Artem Kashuta —
+> Automation Engineer"), so coordinator cards show name+title instead of the `<@mention>`
+> fallback; (2) the **visa subsystem (daily refresh, ingest, country_meta, verify CLI) is
+> merged** — see §3b. Full suite on the merged tree: **974 passed / 2 skipped / 0 failures**,
+> `pnpm typecheck` clean. Remaining polish in §6.0.
 
 ---
 
@@ -74,7 +85,90 @@ Confirmed end-to-end:
 
 ---
 
-## 3. What changed in the last session (the branch this file ships on)
+## 3a. What changed THIS session (2026-05-31, session 2 — card UX + identity + sheet + visa)
+
+All on `main` (pushed, HEAD `4028961`). Full suite after: **950 passed / 4 skipped / 0
+failures**, `pnpm typecheck` clean, project reviewers (`secrets-and-pii-auditor`,
+`state-machine-reviewer`) PASS. Spec/plan: `docs/specs/2026-05-31-flight-card-enrichment-and-baggage-choice.md`,
+`docs/plans/2026-05-31-flight-card-enrichment-and-baggage-choice.md`.
+
+1. **Enriched employee "Flight options" card** — each option shows airport city+country
+   (IATA), local departure→arrival times, duration, stops, price, REAL baggage. Files:
+   `src/agents/presentation/blocks.ts`, `presentation/flight-detail.ts`,
+   `src/integrations/slack-blocks.ts`, `src/services/airport-label.ts` (+`country-names.ts`).
+2. **Enriched coordinator "Purchase required" card** — employee name+title, city+country
+   route, carrier+times, date, price, baggage, `Visa: <label>`, sheet link; removed the
+   redundant "No card/passport fields…" sentence. Files: `src/agents/purchase/blocks.ts`,
+   `purchase/standard.ts`, `src/services/visa-label.ts`.
+3. **Employee baggage toggle** (With/Without luggage) on the options card →
+   `presentation.applyLuggageChange` runs a **status-neutral** fresh Duffel search
+   (`runSearchCore`, `src/agents/search/core.ts`) and re-renders; zero results → "keeping
+   your previous options" note, no status change, no escalation; drift-guard if status left
+   `Awaiting employee`. The choice persists AND **syncs back to the Sheet** (`emitSheetSync`
+   now also writes baggage). Files: `src/agents/presentation/luggage.ts`,
+   `src/integrations/slack-action-ids.ts`, `slack-events.ts`, `slack-inbound.ts`,
+   `wire-agents.ts`, `src/services/sheet-sync.ts`.
+4. **Employee name+title on ALL coordinator cards** instead of the raw Slack id — new
+   `SlackPort.getUserProfile` (`users.info`) + `personLabel`/`fetchPersonLabel`
+   (`src/integrations/person-label.ts`). **BLOCKED at runtime: bot lacks `users:read` →
+   `users.info` returns `missing_scope`, so cards fall back to `<@mention>` (name only, no
+   title). See §6.0.1.**
+5. **Visa-required E2E** — `tests/e2e/visa-required-e2e.test.ts` (visa_required → escalation
+   → coordinator approve / decline / 48h timeout / unknown), driven by the real SQLite visa
+   checker (not the default sherpa fake, which returns `unknown`).
+6. **Multi-line card fix** — `section()` ran the whole body through `sanitizeText`, which
+   collapsed `\n` to spaces and flattened every card to one line. Now sanitizes **per line**,
+   preserving newlines. Fixed the options card, confirmation card, and all section cards.
+7. **Bookings sheet header row** — row 1 was empty (no column labels — coordinator couldn't
+   tell what was what). `makeEnsureBookingsHeader` (`src/integrations/sheets-header.ts`)
+   writes 28 labeled headers at boot when row 1 is blank (idempotent, non-destructive).
+   `BOOKING_COLUMN_LABELS` in `sheets-schema.ts`.
+8. **visaStatus persistence** — compliance computed `visaStatus` but never wrote it to the
+   bookings row; on resume to purchase it was null → coordinator card showed "unverified".
+   Now `runVisaStep` persists it via `updateBookingFields` and `purchase.handleStable` reads
+   it from the DB. Files: `src/agents/compliance/check.ts`, `compliance/index.ts`,
+   `wire-agents.ts`, `purchase/standard.ts`. (Same class as the old `selectedOption` bug.)
+
+## 3b. Visa subsystem (TBA-32..39) — MERGED into main (2026-05-31)
+
+The full visa data pipeline is now on `main` (was a parallel worktree). It keeps the local
+`visa_rules` table fresh so the compliance step has real data instead of dead-ending at
+"unknown".
+
+- **Schema + data:** `visa_rules` / `transit_rules` (rich columns: `max_stay_days`,
+  `passport_validity_months`, `return_ticket_required`, `onward_travel_required`, `source`,
+  `source_url`, `verified_by_human`, `notes`), `country_meta` (ISO-3166, seeded at boot via
+  `seedCountryMeta`, `src/db/country-meta.ts`), `visa_ingest_pages` (conditional-GET
+  fingerprints for incremental skipping).
+- **Ingest pipeline:** `src/services/visa-ingest/*` — `fetch` (Wikipedia passport tables,
+  conditional GET + content hash), `extract`/`normalize` (LLM via `VISA_INGEST_MODEL`,
+  default `claude-haiku-4-5`), `write` (upsert, never overwrites `verified_by_human=1`),
+  `expand-group-rules` (treaty blocs from `src/config/visa-groups.yaml`), `quarantine`.
+- **Daily refresh:** `visaRefresh` BullMQ queue (now **9 queues**) + scheduler entry runs the
+  refresh on `VISA_REFRESH_CRON` (default `0 4 * * *`, UTC); Slack-alert on hard failure.
+- **CLIs:** `pnpm visa:refresh` (`src/cli/visa-refresh.ts`), `pnpm visa:verify`
+  (`src/cli/visa-verify.ts`, posts verify/wrong cards to `VISA_VERIFY_NOTIFY_CHANNEL`).
+- **Tier-aware messaging (TBA-38):** `src/config/visa-disclaimer.ts` (`tierOf`,
+  `disclaimerLine` EN+RU, T1/T2/T3), `src/agents/compliance/{employee,coordinator}-visa.ts`.
+  The disclaimer copy was marked PENDING HR/legal — confirm before production.
+- **New env (all defaulted/optional):** `VISA_INGEST_MODEL`, `VISA_REFRESH_CRON`,
+  `VISA_REFRESH_NOTIFY_CHANNEL`, `VISA_VERIFY_NOTIFY_CHANNEL`.
+
+Compatibility with session-2 card work is verified (974 tests pass): the cards still read
+`booking.visaStatus` (`required/status/notes`); surfacing the deeper rule fields (max-stay,
+passport validity) on the cards is a follow-up (§6.0.6).
+
+**Data state (loaded 2026-05-31): `visa_rules` is populated** — 4675 rules across 84
+passports × 196 destinations (visa_free 2666, e_visa 995, visa_required 766, visa_on_arrival
+236, no_entry 12; sources: `wikipedia` 3473 + treaty `group_rule:*` ~1200). `transit_rules`
+is empty; `country_meta` has 247 rows. **Verified** via the live checker (`buildVisaChecker`
++ `resolveCountry` — the exact agent path): correct for covered pairs — UA→US `visa_required`,
+UA→PT `visa_free`, RU→PT `visa_required`, NG→GB `visa_required`, US→FR `visa_free`, US→GB
+`e_visa` (UK ETA). Pairs with **no rule** (e.g. GB→US, TH→US) return `confidence=unknown` and
+**safely escalate to the coordinator** — the designed fail-safe, but a data-coverage gap (see
+§6.0.7), not a logic bug.
+
+## 3. What changed in the prior session (the branch this file shipped on)
 
 Four bugs were found by the live run and fixed with TDD. Full suite after:
 **897 passed / 4 skipped, 0 failures**, `pnpm typecheck` clean, project reviewers
@@ -203,6 +297,41 @@ warns the index is stale, run `npx gitnexus analyze` (or the global `gitnexus` b
 `pnpm lint`.
 
 ---
+
+## 6.0 Immediate — to make session-2 features fully work (start here)
+
+1. ✅ **DONE — Slack `users:read` scope is live.** After the app reinstall, `users.info`
+   returns the profile (verified 2026-05-31: "Artem Kashuta — Automation Engineer"), so the
+   coordinator cards now render real **name + job title** via `getUserProfile`/`personLabel`.
+   (If a long-running server still shows `<@mention>`, restart `pnpm dev` so it picks up the
+   reinstalled token.) No further action needed.
+2. **Stale-button drift-guard (minor, latent).** Clicking old "Flight options" buttons after
+   the booking advanced to `Awaiting purchase` throws `Invalid transition: Awaiting purchase
+   → Escalated` — the state machine correctly rejects it (no corruption; logged as
+   `slack.action.error`), but the click silently does nothing. Add a status guard to the
+   presentation option/none/escalate handlers (mirror the confirmation `buildApplyConfirm`
+   drift guard) so stale clicks no-op cleanly. Also `presentation.applyOption.out_of_range`
+   when an option index no longer exists.
+3. **LangSmith trace quota (observability only).** Logs show repeated `429 Monthly unique
+   traces usage limit exceeded`. Not a functional bug — bump the LangSmith plan or disable
+   tracing for local runs.
+4. **Duffel is in TEST/sandbox mode** → synthetic, near-identical offers (carrier "Duffel
+   Airways" is sandbox-only; in the last run all offers were ~$73–85 with the same schedule).
+   Realistic flight variety needs a production Duffel key. Not a code bug — expected.
+5. **`confirmedFlightDetails` sheet column is writable but never written.** Populate it on
+   `Purchased` so the coordinator sees the booked flight in the Sheet (today only
+   `status`/`escalationReason`/baggage are synced via `buildSheetSync`).
+6. ✅ **DONE — visa subsystem (TBA-32..39) is merged** (see §3b). FOLLOW-UP: surface the
+   deeper visa rule fields (max-stay, passport validity, return-ticket required) on the
+   employee/coordinator cards — today only `required/status/notes` reach `booking.visaStatus`.
+   Also confirm HR/legal sign-off on the bilingual disclaimer copy before production.
+
+7. **Visa data-coverage gaps (not a bug).** The ingested `visa_rules` cover most pairs, but
+   some common routes have no row and fall back to `confidence=unknown` → escalate to the
+   coordinator (verified live: GB→US, TH→US). Safe (never silently waves anyone through) but
+   noisy. Fill by re-running `pnpm visa:refresh --apply` (LLM ingest) and/or human-verifying
+   via `pnpm visa:verify`, or accept the safe-default escalation. `transit_rules` is empty, so
+   transit-visa promotion never fires yet.
 
 ## 6. Remaining work (prioritized)
 
