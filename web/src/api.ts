@@ -14,6 +14,8 @@ export type Booking = {
   status: string;
   destination: string;
   departureCity: string;
+  escalationReason?: string | null;
+  visaStatus?: { required?: boolean; status?: string; notes?: string } | null;
 };
 
 export type Summary = {
