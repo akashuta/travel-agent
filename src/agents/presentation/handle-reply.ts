@@ -10,6 +10,7 @@ import {
 import { NODE } from './node-names.js';
 import { branchIntent } from './branches.js';
 import { buildParseFailBlocks } from './blocks.js';
+import { fetchPersonLabel } from '../../integrations/person-label.js';
 
 export type PresentationReply = Readonly<{
   text: string;
@@ -46,8 +47,9 @@ const escalateUnparseable = async (
     'option choice could not be parsed',
   );
   await deps.jobs.cancelByPrefix(presentationJobId(b.bookingId));
+  const label = await fetchPersonLabel(deps.slack, b.employeeId);
   await deps.slack.sendCoordinatorDm(
-    buildParseFailBlocks(b),
+    buildParseFailBlocks(b, label),
     `Booking ${b.bookingId}: option choice unparseable`,
   );
   return { currentAgent: NODE.escalated };

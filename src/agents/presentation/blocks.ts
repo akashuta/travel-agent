@@ -81,12 +81,13 @@ export const buildReminderBlocks = (b: StateBooking): readonly SlackBlock[] => [
 
 export const buildCoordinatorTimeoutBlocks = (
   b: StateBooking,
+  personLabel: string,
 ): readonly SlackBlock[] => [
   {
     type: 'section',
     text: {
       type: 'mrkdwn',
-      text: `*Presentation timeout* — booking \`${b.bookingId}\` (employee \`${b.employeeId}\`) did not pick a flight within 48h. Escalated.`,
+      text: `*Presentation timeout* — booking \`${b.bookingId}\` (👤 ${personLabel}) did not pick a flight within 48h. Escalated.`,
     },
   },
 ];
@@ -94,12 +95,13 @@ export const buildCoordinatorTimeoutBlocks = (
 export const buildDeclineBlocks = (
   b: StateBooking,
   quotedReply: string,
+  personLabel: string,
 ): readonly SlackBlock[] => [
   {
     type: 'section',
     text: {
       type: 'mrkdwn',
-      text: `*Employee declined trip* — booking \`${b.bookingId}\` (employee \`${b.employeeId}\`).\n> ${quotedReply}`,
+      text: `*Employee declined trip* — booking \`${b.bookingId}\` (👤 ${personLabel}).\n> ${quotedReply}`,
     },
   },
 ];
@@ -107,32 +109,39 @@ export const buildDeclineBlocks = (
 export const buildNoneBlocks = (
   b: StateBooking,
   freeText: string,
+  personLabel: string,
 ): readonly SlackBlock[] => [
   {
     type: 'section',
     text: {
       type: 'mrkdwn',
-      text: `*Employee rejected all options* — booking \`${b.bookingId}\` (employee \`${b.employeeId}\`).\n> ${freeText}`,
+      text: `*Employee rejected all options* — booking \`${b.bookingId}\` (👤 ${personLabel}).\n> ${freeText}`,
     },
   },
 ];
 
-export const buildParseFailBlocks = (b: StateBooking): readonly SlackBlock[] => [
+export const buildParseFailBlocks = (
+  b: StateBooking,
+  personLabel: string,
+): readonly SlackBlock[] => [
   {
     type: 'section',
     text: {
       type: 'mrkdwn',
-      text: `*Option choice unparseable* — booking \`${b.bookingId}\` (employee \`${b.employeeId}\`). Two parse attempts failed; escalated.`,
+      text: `*Option choice unparseable* — booking \`${b.bookingId}\` (👤 ${personLabel}). Two parse attempts failed; escalated.`,
     },
   },
 ];
 
-export const buildPriceUnstableBlocks = (b: StateBooking): readonly SlackBlock[] => [
+export const buildPriceUnstableBlocks = (
+  b: StateBooking,
+  personLabel: string,
+): readonly SlackBlock[] => [
   {
     type: 'section',
     text: {
       type: 'mrkdwn',
-      text: `*Price unstable* — booking \`${b.bookingId}\` (employee \`${b.employeeId}\`). Escalated after 2 re-confirmations.`,
+      text: `*Price unstable* — booking \`${b.bookingId}\` (👤 ${personLabel}). Escalated after 2 re-confirmations.`,
     },
   },
 ];

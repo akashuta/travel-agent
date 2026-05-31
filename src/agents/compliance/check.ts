@@ -12,18 +12,20 @@ import { NODE, requireBooking, type ComplianceDeps } from './index.js';
 import { toVisaCheckResult } from './visa-status.js';
 import { buildEmployeeVisaBlocks } from './employee-visa.js';
 import { buildCoordinatorVisaBlocks } from './coordinator-visa.js';
+import { fetchPersonLabel } from '../../integrations/person-label.js';
 
 const TIMEOUT_MS = 48 * 60 * 60 * 1000;
 
 const coordinatorPriceBlocks = (
   b: StateBooking,
   priceUsd: number,
+  personLabel: string,
 ): readonly Readonly<Record<string, unknown>>[] => [
   {
     type: 'section',
     text: {
       type: 'mrkdwn',
-      text: `*Price flag* — booking \`${b.bookingId}\` (employee \`${b.employeeId}\`)\n• Route: *${b.departureCity}* → *${b.destination}*\n• Dates: ${b.dates.from}${b.dates.return ? ` / ${b.dates.return}` : ''}\n• Cheapest: *$${priceUsd}* (over $${PRICE_THRESHOLD_USD})`,
+      text: `*Price flag* — booking \`${b.bookingId}\` (👤 ${personLabel})\n• Route: *${b.departureCity}* → *${b.destination}*\n• Dates: ${b.dates.from}${b.dates.return ? ` / ${b.dates.return}` : ''}\n• Cheapest: *$${priceUsd}* (over $${PRICE_THRESHOLD_USD})`,
     },
   },
   buildCoordinatorActions('price', b.bookingId),
@@ -32,12 +34,13 @@ const coordinatorPriceBlocks = (
 const escalationDetailsBlocks = (
   b: StateBooking,
   text: string,
+  personLabel: string,
 ): readonly Readonly<Record<string, unknown>>[] => [
   {
     type: 'section',
     text: {
       type: 'mrkdwn',
-      text: `*${text}* — booking \`${b.bookingId}\` (employee \`${b.employeeId}\`)`,
+      text: `*${text}* — booking \`${b.bookingId}\` (👤 ${personLabel})`,
     },
   },
 ];
@@ -91,8 +94,9 @@ export const runVisaStep = async (
       'Escalated',
       'visa requirement could not be verified — verify manually',
     );
+    const unverifiedLabel = await fetchPersonLabel(deps.slack, b.employeeId);
     await deps.slack.sendCoordinatorDm(
-      escalationDetailsBlocks(b, 'Visa requirement could not be verified — manual check needed'),
+      escalationDetailsBlocks(b, 'Visa requirement could not be verified — manual check needed', unverifiedLabel),
       `Visa unverified for booking ${b.bookingId}`,
     );
     return { visaStatus, currentAgent: NODE.escalated };
@@ -104,8 +108,9 @@ export const runVisaStep = async (
       'Visa escalation',
       'full visa required',
     );
+    const visaLabel = await fetchPersonLabel(deps.slack, b.employeeId);
     await deps.slack.sendCoordinatorDm(
-      buildCoordinatorVisaBlocks(b, outcome),
+      buildCoordinatorVisaBlocks(b, outcome, visaLabel),
       `Visa escalation for booking ${b.bookingId}`,
     );
     await enqueueCoordinatorTimeout(deps, b.bookingId, 'visa');
@@ -145,8 +150,9 @@ const handlePriceFlag = async (
     'Price flag — awaiting coordinator',
     `price $${priceUsd}`,
   );
+  const label = await fetchPersonLabel(deps.slack, b.employeeId);
   await deps.slack.sendCoordinatorDm(
-    coordinatorPriceBlocks(b, priceUsd),
+    coordinatorPriceBlocks(b, priceUsd, label),
     `Price flag for booking ${b.bookingId}`,
   );
   await enqueueCoordinatorTimeout(deps, b.bookingId, 'price');
@@ -163,8 +169,9 @@ const handleMissingSearch = async (
     'Escalated',
     'no search results for compliance',
   );
+  const label = await fetchPersonLabel(deps.slack, b.employeeId);
   await deps.slack.sendCoordinatorDm(
-    escalationDetailsBlocks(b, 'Compliance has no flight summaries to check'),
+    escalationDetailsBlocks(b, 'Compliance has no flight summaries to check', label),
     `No flights available for compliance on booking ${b.bookingId}`,
   );
   return { currentAgent: NODE.escalated };

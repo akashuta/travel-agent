@@ -32,6 +32,8 @@ const buildOutcome = (overrides: Partial<VisaCheckOutcome> = {}): VisaCheckOutco
     ...overrides,
   });
 
+const LABEL = '*Ada Lovelace* — Staff Engineer';
+
 const flattenText = (blocks: readonly Readonly<Record<string, unknown>>[]): string =>
   blocks
     .map((b) => {
@@ -42,7 +44,7 @@ const flattenText = (blocks: readonly Readonly<Record<string, unknown>>[]): stri
 
 describe('buildCoordinatorVisaBlocks — tier label + sourceUrl', () => {
   it('visa_required + auto + sourceUrl set → tier T3 and Source line present', () => {
-    const blocks = buildCoordinatorVisaBlocks(buildBooking(), buildOutcome());
+    const blocks = buildCoordinatorVisaBlocks(buildBooking(), buildOutcome(), LABEL);
     const all = flattenText(blocks);
     expect(all).toContain('Tier: *T3*');
     expect(all).toContain('Source: https://en.wikipedia.org/wiki/Visa_requirements_for_Ukrainian_citizens');
@@ -54,6 +56,7 @@ describe('buildCoordinatorVisaBlocks — tier label + sourceUrl', () => {
     const blocks = buildCoordinatorVisaBlocks(
       buildBooking(),
       buildOutcome({ sourceUrl: null }),
+      LABEL,
     );
     const all = flattenText(blocks);
     expect(all).toContain('Tier: *T3*');
@@ -64,6 +67,7 @@ describe('buildCoordinatorVisaBlocks — tier label + sourceUrl', () => {
     const blocks = buildCoordinatorVisaBlocks(
       buildBooking(),
       buildOutcome({ requirement: 'no_entry', notes: null }),
+      LABEL,
     );
     expect(flattenText(blocks)).toContain('Tier: *T3*');
   });
@@ -72,6 +76,7 @@ describe('buildCoordinatorVisaBlocks — tier label + sourceUrl', () => {
     const blocks = buildCoordinatorVisaBlocks(
       buildBooking(),
       buildOutcome({ confidence: 'unknown', source: 'unknown', sourceUrl: null, notes: 'no visa rule on record' }),
+      LABEL,
     );
     const all = flattenText(blocks);
     expect(all).toContain('Tier: *T3*');
@@ -82,6 +87,7 @@ describe('buildCoordinatorVisaBlocks — tier label + sourceUrl', () => {
     const blocks = buildCoordinatorVisaBlocks(
       buildBooking(),
       buildOutcome({ notes: 'embassy visit required — transit visa required in TR' }),
+      LABEL,
     );
     expect(flattenText(blocks)).toContain('transit visa required in TR');
   });
@@ -90,6 +96,7 @@ describe('buildCoordinatorVisaBlocks — tier label + sourceUrl', () => {
     const blocks = buildCoordinatorVisaBlocks(
       buildBooking(),
       buildOutcome({ notes: null }),
+      LABEL,
     );
     expect(flattenText(blocks)).not.toContain('Notes:');
   });

@@ -9,16 +9,18 @@ import {
   type CoordinatorDecision,
 } from './index.js';
 import { runVisaStep } from './check.js';
+import { fetchPersonLabel } from '../../integrations/person-label.js';
 
 const cancelledBlocks = (
   b: StateBooking,
   reason: string,
+  personLabel: string,
 ): readonly Readonly<Record<string, unknown>>[] => [
   {
     type: 'section',
     text: {
       type: 'mrkdwn',
-      text: `*Booking cancelled* — \`${b.bookingId}\` (employee \`${b.employeeId}\`)\n${reason}`,
+      text: `*Booking cancelled* — \`${b.bookingId}\` (👤 ${personLabel})\n${reason}`,
     },
   },
 ];
@@ -26,12 +28,13 @@ const cancelledBlocks = (
 const timeoutBlocks = (
   b: StateBooking,
   kind: 'price' | 'visa',
+  personLabel: string,
 ): readonly Readonly<Record<string, unknown>>[] => [
   {
     type: 'section',
     text: {
       type: 'mrkdwn',
-      text: `*Coordinator timeout (${kind})* — booking \`${b.bookingId}\` (employee \`${b.employeeId}\`) escalated after 48h.`,
+      text: `*Coordinator timeout (${kind})* — booking \`${b.bookingId}\` (👤 ${personLabel}) escalated after 48h.`,
     },
   },
 ];
@@ -61,8 +64,9 @@ export const buildHandleCoordinatorPriceResponse =
       'coordinator declined price',
     );
     await deps.jobs.cancelByPrefix(`price:${b.bookingId}`);
+    const label = await fetchPersonLabel(deps.slack, b.employeeId);
     await deps.slack.sendCoordinatorDm(
-      cancelledBlocks(b, 'coordinator declined price'),
+      cancelledBlocks(b, 'coordinator declined price', label),
       `Booking ${b.bookingId} cancelled (price)`,
     );
     return { currentAgent: NODE.cancelled };
@@ -99,8 +103,9 @@ export const buildHandleCoordinatorVisaResponse =
       'coordinator declined visa',
     );
     await deps.jobs.cancelByPrefix(`visa:${b.bookingId}`);
+    const label = await fetchPersonLabel(deps.slack, b.employeeId);
     await deps.slack.sendCoordinatorDm(
-      cancelledBlocks(b, 'coordinator declined visa'),
+      cancelledBlocks(b, 'coordinator declined visa', label),
       `Booking ${b.bookingId} cancelled (visa)`,
     );
     return { currentAgent: NODE.cancelled };
@@ -123,8 +128,9 @@ export const buildPriceTimeoutTick =
       'Escalated',
       '48h coordinator timeout — price',
     );
+    const label = await fetchPersonLabel(deps.slack, b.employeeId);
     await deps.slack.sendCoordinatorDm(
-      timeoutBlocks(b, 'price'),
+      timeoutBlocks(b, 'price', label),
       `Coordinator timeout (price) on booking ${b.bookingId}`,
     );
     return { currentAgent: NODE.escalated };
@@ -147,8 +153,9 @@ export const buildVisaTimeoutTick =
       'Escalated',
       '48h coordinator timeout — visa',
     );
+    const label = await fetchPersonLabel(deps.slack, b.employeeId);
     await deps.slack.sendCoordinatorDm(
-      timeoutBlocks(b, 'visa'),
+      timeoutBlocks(b, 'visa', label),
       `Coordinator timeout (visa) on booking ${b.bookingId}`,
     );
     return { currentAgent: NODE.escalated };

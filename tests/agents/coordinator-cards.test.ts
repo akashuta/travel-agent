@@ -29,9 +29,16 @@ const sectionText = (blocks: readonly Record<string, unknown>[]): string =>
 describe('coordinator cards carry decision buttons', () => {
   it('visa card has visa approve/decline', () => {
     const outcome = { requirement: 'visa_required', notes: null, source: 'sqlite', sourceUrl: null, confidence: 'high' } as unknown as VisaCheckOutcome;
-    expect(actionIdsIn(buildCoordinatorVisaBlocks(b, outcome))).toEqual([
+    expect(actionIdsIn(buildCoordinatorVisaBlocks(b, outcome, LABEL))).toEqual([
       SLACK_ACTIONS.visaApprove, SLACK_ACTIONS.visaDecline,
     ]);
+  });
+
+  it('visa card shows the person label instead of the raw Slack id', () => {
+    const outcome = { requirement: 'visa_required', notes: null, source: 'sqlite', sourceUrl: null, confidence: 'high' } as unknown as VisaCheckOutcome;
+    const text = sectionText(buildCoordinatorVisaBlocks(b, outcome, LABEL));
+    expect(text).toContain('*Ada Lovelace* — Staff Engineer');
+    expect(text).not.toContain('(employee `U1`)');
   });
 
   it('purchase card has mark-purchased', () => {
@@ -93,7 +100,7 @@ describe('coordinator cards sanitize untrusted external content', () => {
       sourceUrl: '<i>http://evil.example</i>',
       confidence: 'high',
     } as unknown as VisaCheckOutcome;
-    const text = sectionText(buildCoordinatorVisaBlocks(b, outcome));
+    const text = sectionText(buildCoordinatorVisaBlocks(b, outcome, LABEL));
     expect(text).not.toContain('<b>');
     expect(text).not.toContain('<i>');
     expect(text).toContain('Apply online beforehand');

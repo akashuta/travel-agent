@@ -53,9 +53,12 @@ export const buildCoordinatorPurchaseBlocks = (
   buildCoordinatorActions('purchase', b.bookingId),
 ];
 
-export const buildOptionGoneBlocks = (b: StateBooking): readonly SlackBlock[] => [
+export const buildOptionGoneBlocks = (
+  b: StateBooking,
+  personLabel: string,
+): readonly SlackBlock[] => [
   section(
-    `:warning: *Option no longer available* — booking \`${b.bookingId}\` (employee \`${b.employeeId}\`). Re-search required.`,
+    `:warning: *Option no longer available* — booking \`${b.bookingId}\` (👤 ${personLabel}). Re-search required.`,
   ),
 ];
 
@@ -101,27 +104,30 @@ export const buildReceiptReminderBlocks = (
 
 export const buildReceiptTimeoutBlocks = (
   b: StateBooking,
+  personLabel: string,
 ): readonly SlackBlock[] => [
   section(
-    `*Receipt timeout* — booking \`${b.bookingId}\` (employee \`${b.employeeId}\`) did not send a receipt within 96h. Escalated.`,
+    `*Receipt timeout* — booking \`${b.bookingId}\` (👤 ${personLabel}) did not send a receipt within 96h. Escalated.`,
   ),
 ];
 
 export const buildReceiptParsedBlocks = (
   b: StateBooking,
   data: ReceiptData,
+  personLabel: string,
 ): readonly SlackBlock[] => [
   section(
-    `*Receipt parsed* for booking \`${b.bookingId}\` (employee \`${b.employeeId}\`).\n• Vendor: *${sanitizeText(data.vendor)}*\n• Amount: *$${data.amountUsd.toFixed(2)} ${sanitizeText(data.currency)}*\n• Captured at: ${sanitizeText(data.capturedAt)}\n\nReady for reimbursement processing.`,
+    `*Receipt parsed* for booking \`${b.bookingId}\` (👤 ${personLabel}).\n• Vendor: *${sanitizeText(data.vendor)}*\n• Amount: *$${data.amountUsd.toFixed(2)} ${sanitizeText(data.currency)}*\n• Captured at: ${sanitizeText(data.capturedAt)}\n\nReady for reimbursement processing.`,
   ),
   buildCoordinatorActions('reimbursement', b.bookingId),
 ];
 
 export const buildReceiptUnparseableBlocks = (
   b: StateBooking,
+  personLabel: string,
 ): readonly SlackBlock[] => [
   section(
-    `*Receipt unparseable* — booking \`${b.bookingId}\` (employee \`${b.employeeId}\`). Two parse attempts failed; escalated for manual review.`,
+    `*Receipt unparseable* — booking \`${b.bookingId}\` (👤 ${personLabel}). Two parse attempts failed; escalated for manual review.`,
   ),
 ];
 

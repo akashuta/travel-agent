@@ -12,6 +12,7 @@ import {
   buildReimbursedBlocks,
   buildRequestReceiptBlocks,
 } from './blocks.js';
+import { fetchPersonLabel } from '../../integrations/person-label.js';
 import {
   buildReimbursementEmailDetails,
   sendConfirmationEmailSafe,
@@ -98,8 +99,9 @@ export const buildEscalateOnReceiptTimeout =
       'Escalated',
       'receipt timeout — 96h',
     );
+    const label = await fetchPersonLabel(deps.slack, b.employeeId);
     await deps.slack.sendCoordinatorDm(
-      buildReceiptTimeoutBlocks(b),
+      buildReceiptTimeoutBlocks(b, label),
       `Receipt timeout for booking ${b.bookingId}`,
     );
     return { currentAgent: NODE.escalated };

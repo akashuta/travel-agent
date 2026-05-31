@@ -12,9 +12,13 @@ const section = (text: string): SlackBlock =>
     text: { type: 'mrkdwn', text },
   });
 
-const composeText = (b: StateBooking, outcome: VisaCheckOutcome): string => {
+const composeText = (
+  b: StateBooking,
+  outcome: VisaCheckOutcome,
+  personLabel: string,
+): string => {
   const tier = tierOf(outcome);
-  const head = `*Visa required* — booking \`${b.bookingId}\` (employee \`${b.employeeId}\`)`;
+  const head = `*Visa required* — booking \`${b.bookingId}\` (👤 ${personLabel})`;
   const tierLine = `• Tier: *${tier}*`;
   const route = `• Passport: *${b.passportCountry}* → *${b.destination}*`;
   const req = `• Requirement: *${sanitizeText(outcome.requirement)}*`;
@@ -26,7 +30,8 @@ const composeText = (b: StateBooking, outcome: VisaCheckOutcome): string => {
 export const buildCoordinatorVisaBlocks = (
   b: StateBooking,
   outcome: VisaCheckOutcome,
+  personLabel: string,
 ): readonly SlackBlock[] => [
-  section(composeText(b, outcome)),
+  section(composeText(b, outcome, personLabel)),
   buildCoordinatorActions('visa', b.bookingId),
 ];

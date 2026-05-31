@@ -17,7 +17,7 @@ import {
   buildEmployeePurchasedBlocks,
   buildOptionGoneBlocks,
 } from './blocks.js';
-import { personLabel } from '../../integrations/person-label.js';
+import { fetchPersonLabel } from '../../integrations/person-label.js';
 import {
   buildPurchasedEmailDetails,
   sendConfirmationEmailSafe,
@@ -69,8 +69,9 @@ const handleOptionGone = async (
     'Escalated',
     'option no longer available',
   );
+  const label = await fetchPersonLabel(deps.slack, b.employeeId);
   await deps.slack.sendCoordinatorDm(
-    buildOptionGoneBlocks(b),
+    buildOptionGoneBlocks(b, label),
     `Booking ${b.bookingId}: selected option vanished at purchase time`,
   );
   return { currentAgent: NODE.escalated };
@@ -108,8 +109,7 @@ const handleStable = async (
   b: StateBooking,
   fresh: FlightOption,
 ): Promise<Partial<BookingState>> => {
-  const profile = await deps.slack.getUserProfile(b.employeeId).catch(() => null);
-  const label = personLabel(b.employeeId, profile);
+  const label = await fetchPersonLabel(deps.slack, b.employeeId);
   await deps.slack.sendCoordinatorDm(
     buildCoordinatorPurchaseBlocks(b, fresh, label, state.visaStatus),
     `Booking ${b.bookingId}: ready for coordinator purchase`,

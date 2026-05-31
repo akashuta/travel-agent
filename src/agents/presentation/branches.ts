@@ -10,6 +10,7 @@ import {
   buildNoneBlocks,
   buildSelfBookAckBlocks,
 } from './blocks.js';
+import { fetchPersonLabel } from '../../integrations/person-label.js';
 import { handleOption } from './option-branch.js';
 
 export const handleSelfBook = async (
@@ -44,8 +45,9 @@ const handleNone = async (
     `employee rejected all options: ${trimmed}`,
   );
   await deps.jobs.cancelByPrefix(presentationJobId(b.bookingId));
+  const label = await fetchPersonLabel(deps.slack, b.employeeId);
   await deps.slack.sendCoordinatorDm(
-    buildNoneBlocks(b, freeText),
+    buildNoneBlocks(b, freeText, label),
     `Booking ${b.bookingId}: employee rejected all options`,
   );
   return { currentAgent: NODE.escalated };
@@ -63,8 +65,9 @@ const handleDecline = async (
     quotedReply,
   );
   await deps.jobs.cancelByPrefix(b.bookingId);
+  const label = await fetchPersonLabel(deps.slack, b.employeeId);
   await deps.slack.sendCoordinatorDm(
-    buildDeclineBlocks(b, quotedReply),
+    buildDeclineBlocks(b, quotedReply, label),
     `Booking ${b.bookingId}: employee declined`,
   );
   return { currentAgent: NODE.declined };

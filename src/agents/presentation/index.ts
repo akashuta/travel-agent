@@ -32,6 +32,7 @@ import {
 import { buildHandleReply, type PresentationReply } from './handle-reply.js';
 import { buildApplyOption, buildApplySelfBook } from './apply.js';
 import { buildApplyLuggageChange } from './luggage.js';
+import { fetchPersonLabel } from '../../integrations/person-label.js';
 import { NODE } from './node-names.js';
 
 export type PresentationTransition = (
@@ -180,8 +181,9 @@ const buildEscalateOnTimeout =
       'Escalated',
       '48h timeout — no employee reply (presentation)',
     );
+    const label = await fetchPersonLabel(deps.slack, b.employeeId);
     await deps.slack.sendCoordinatorDm(
-      buildCoordinatorTimeoutBlocks(b),
+      buildCoordinatorTimeoutBlocks(b, label),
       `Presentation timeout for booking ${b.bookingId}`,
     );
     return { currentAgent: NODE.escalated };

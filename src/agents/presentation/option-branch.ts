@@ -16,6 +16,7 @@ import {
   buildPriceDeltaBlocks,
   buildPriceUnstableBlocks,
 } from './blocks.js';
+import { fetchPersonLabel } from '../../integrations/person-label.js';
 
 const decodeRoute = (routeJson: string): readonly string[] => {
   try {
@@ -102,8 +103,9 @@ const handlePriceUnstable = async (
     'price unstable',
   );
   await deps.jobs.cancelByPrefix(presentationJobId(b.bookingId));
+  const label = await fetchPersonLabel(deps.slack, b.employeeId);
   await deps.slack.sendCoordinatorDm(
-    buildPriceUnstableBlocks(b),
+    buildPriceUnstableBlocks(b, label),
     `Price unstable for booking ${b.bookingId}`,
   );
   return { currentAgent: NODE.escalated };

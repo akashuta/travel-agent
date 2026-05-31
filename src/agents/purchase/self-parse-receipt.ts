@@ -16,6 +16,7 @@ import {
   buildReceiptParsedBlocks,
   buildReceiptUnparseableBlocks,
 } from './blocks.js';
+import { fetchPersonLabel } from '../../integrations/person-label.js';
 
 export type ParseReceiptInput =
   | Readonly<{
@@ -66,8 +67,9 @@ const escalateUnparseable = async (
     'receipt could not be parsed',
   );
   await deps.jobs.cancelByPrefix(receiptJobPrefix(b.bookingId));
+  const label = await fetchPersonLabel(deps.slack, b.employeeId);
   await deps.slack.sendCoordinatorDm(
-    buildReceiptUnparseableBlocks(b),
+    buildReceiptUnparseableBlocks(b, label),
     `Booking ${b.bookingId}: receipt unparseable`,
   );
   return { currentAgent: NODE.escalated };
@@ -99,8 +101,9 @@ const handleParseSuccess = async (
     'receipt parsed',
   );
   await deps.jobs.cancelByPrefix(receiptJobPrefix(b.bookingId));
+  const label = await fetchPersonLabel(deps.slack, b.employeeId);
   await deps.slack.sendCoordinatorDm(
-    buildReceiptParsedBlocks(b, data),
+    buildReceiptParsedBlocks(b, data, label),
     `Booking ${b.bookingId}: receipt parsed`,
   );
   return {
