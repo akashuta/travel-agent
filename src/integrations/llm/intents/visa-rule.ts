@@ -72,6 +72,9 @@ INPUTS (each wrapped in XML tags):
 YOU MUST:
 - Map <destination_name> to its ISO alpha-2 code. If you cannot, return destinationCountry = "??" (the zod layer will reject it — that is the desired outcome).
 - Read requirement, max stay, passport validity, return-ticket, onward-travel ONLY from <raw_row>. Do not consult prior knowledge of visa policy or your training data or memory.
+- maxStayDays: the permitted stay length in DAYS stated in the row, as a positive integer; null if not stated.
+- passportValidityMonths: null UNLESS the row explicitly states a required passport-validity duration; express it in whole MONTHS (1-24). NEVER put stay-day counts, reference/footnote numbers, or any other unrelated figure here.
+- Ignore stray reference/footnote numbers in the text (e.g. a lone "77" next to "Visa not required") — they are Wikipedia citation markers, not data.
 - Output only the tool call. No prose.
 - Set requirement to the closest match from: visa_free, visa_on_arrival, e_visa, visa_required, no_entry. "Freedom of movement" or "Visa not required" → visa_free. "Visa on arrival" → visa_on_arrival. "eVisa" / "Electronic travel authority" / "ETA" / "ESTA" → e_visa. "Visa required" → visa_required. "Admission refused" / "No admittance" / "Banned" → no_entry.
 - notes: brief excerpt of relevant caveats from the raw row (biometric, ESTA, ETA, etc.), or null if none.

@@ -9,6 +9,7 @@ const TR_RE = /<tr[\s\S]*?<\/tr>/gi;
 const HEADER_CELL_RE = /<th[^>]*>([\s\S]*?)<\/th>/gi;
 const DATA_CELL_RE = /<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi;
 const FIRST_LINK_RE = /<a[^>]*>([\s\S]*?)<\/a>/i;
+const SUP_RE = /<sup\b[^>]*>[\s\S]*?<\/sup>/gi;
 const TAG_RE = /<[^>]*>/g;
 const FOOTNOTE_RE = /\[\s*[\w-]+\s*\]/g;
 const ENTITY_RE = /&(?:#x?[0-9a-f]+|[a-z]+);/gi;
@@ -25,7 +26,10 @@ const decodeBasicEntities = (s: string): string =>
     .replace(ENTITY_RE, ' ');
 
 const stripText = (html: string): string =>
-  decodeBasicEntities(html.replace(TAG_RE, ' ')).replace(FOOTNOTE_RE, ' ').replace(WS_RE, ' ').trim();
+  decodeBasicEntities(html.replace(SUP_RE, ' ').replace(TAG_RE, ' '))
+    .replace(FOOTNOTE_RE, ' ')
+    .replace(WS_RE, ' ')
+    .trim();
 
 const cap = (s: string): string => (s.length > MAX_CELL_LEN ? s.slice(0, MAX_CELL_LEN) : s);
 
@@ -42,7 +46,7 @@ const isHeaderRow = (tr: string): boolean => /<th[^>]*>/i.test(tr) && !/<td[^>]*
 
 const isVisaHeader = (cells: readonly string[]): boolean => {
   const joined = cells.join(' | ').toLowerCase();
-  return joined.includes('country') && joined.includes('visa');
+  return joined.includes('country') && (joined.includes('visa') || joined.includes('entry requirement'));
 };
 
 const firstWikitable = (html: string): string | null => {
