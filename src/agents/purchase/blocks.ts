@@ -7,7 +7,7 @@ import type {
 import { buildCoordinatorActions } from '../../integrations/slack-blocks.js';
 import { sanitizeText } from '../../utils/sanitize.js';
 import { airportLabel } from '../../services/airport-label.js';
-import { visaLabel } from '../../services/visa-label.js';
+import { visaLabel, visaDetailLines } from '../../services/visa-label.js';
 import { baggageLabel, timesOnly } from '../presentation/flight-detail.js';
 
 type SlackBlock = Readonly<Record<string, unknown>>;
@@ -39,6 +39,11 @@ const carrierLine = (fresh: FlightOption): string => {
 const datesLine = (b: StateBooking): string =>
   `📅 ${b.dates.from}${b.dates.return ? ` / return ${b.dates.return}` : ''}`;
 
+const visaSegment = (visaStatus: VisaCheckResult | null): string =>
+  [`🛂 Visa: ${visaLabel(visaStatus)}`, ...(visaStatus ? visaDetailLines(visaStatus) : [])].join(
+    '\n',
+  );
+
 export const buildCoordinatorPurchaseBlocks = (
   b: StateBooking,
   fresh: FlightOption,
@@ -47,7 +52,7 @@ export const buildCoordinatorPurchaseBlocks = (
 ): readonly SlackBlock[] => [
   section(`*Purchase required* — booking \`${b.bookingId}\``),
   section(
-    `👤 ${personLabel}\n${routeLine(fresh)}\n${carrierLine(fresh)}\n${datesLine(b)}\n💵 ${priceLabel(fresh.priceUsd)} · 🧳 ${baggageLabel(fresh.carryOnIncluded, fresh.checkedBagsIncluded)}\n🛂 Visa: ${visaLabel(visaStatus)}\n${sheetsLine(b)}`,
+    `👤 ${personLabel}\n${routeLine(fresh)}\n${carrierLine(fresh)}\n${datesLine(b)}\n💵 ${priceLabel(fresh.priceUsd)} · 🧳 ${baggageLabel(fresh.carryOnIncluded, fresh.checkedBagsIncluded)}\n${visaSegment(visaStatus)}\n${sheetsLine(b)}`,
   ),
   section('Please enter card + passport off-system to complete the purchase.'),
   buildCoordinatorActions('purchase', b.bookingId),

@@ -18,4 +18,8 @@ export const toVisaCheckResult = (outcome: VisaCheckOutcome): VisaCheckResult =>
   source: outcome.confidence === 'unknown' ? 'unknown' : 'sqlite',
   notes: outcome.notes,
   required: outcome.requirement !== 'visa_free',
+  maxStayDays: outcome.maxStayDays,
+  passportValidityMonths: outcome.passportValidityMonths,
+  returnTicketRequired: outcome.returnTicketRequired,
+  onwardTravelRequired: outcome.onwardTravelRequired,
 });

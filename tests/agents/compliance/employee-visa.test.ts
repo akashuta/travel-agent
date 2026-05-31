@@ -33,6 +33,10 @@ const buildOutcome = (overrides: Partial<VisaCheckOutcome> = {}): VisaCheckOutco
     source: 'wikipedia',
     sourceUrl: null,
     confidence: 'auto',
+    maxStayDays: null,
+    passportValidityMonths: null,
+    returnTicketRequired: false,
+    onwardTravelRequired: false,
     ...overrides,
   });
 
@@ -67,6 +71,31 @@ describe('buildEmployeeVisaBlocks — headline + body', () => {
       buildOutcome({ confidence: 'human-verified', sourceUrl: null }),
     );
     expect(flattenText(blocks)).not.toContain('Source:');
+  });
+
+  it('sanitizes external notes/source before rendering (no raw HTML)', () => {
+    const blocks = buildEmployeeVisaBlocks(
+      buildBooking(),
+      buildOutcome({
+        confidence: 'human-verified',
+        notes: '<script>alert(1)</script>safe note',
+        sourceUrl: 'https://e.com/<b>x</b>',
+      }),
+    );
+    const all = flattenText(blocks);
+    expect(all).not.toContain('<script>');
+    expect(all).not.toContain('<b>');
+    expect(all).toContain('safe note');
+  });
+
+  it('renders max-stay and return-ticket detail lines when present', () => {
+    const blocks = buildEmployeeVisaBlocks(
+      buildBooking(),
+      buildOutcome({ confidence: 'human-verified', maxStayDays: 90, returnTicketRequired: true }),
+    );
+    const all = flattenText(blocks);
+    expect(all).toContain('Max stay: 90 days');
+    expect(all).toContain('Return/onward ticket required');
   });
 
   it('includes Notes and Source lines when present', () => {

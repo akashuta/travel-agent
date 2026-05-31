@@ -29,6 +29,10 @@ const buildOutcome = (overrides: Partial<VisaCheckOutcome> = {}): VisaCheckOutco
     source: 'wikipedia',
     sourceUrl: 'https://en.wikipedia.org/wiki/Visa_requirements_for_Ukrainian_citizens',
     confidence: 'auto',
+    maxStayDays: null,
+    passportValidityMonths: null,
+    returnTicketRequired: false,
+    onwardTravelRequired: false,
     ...overrides,
   });
 
@@ -90,6 +94,18 @@ describe('buildCoordinatorVisaBlocks — tier label + sourceUrl', () => {
       LABEL,
     );
     expect(flattenText(blocks)).toContain('transit visa required in TR');
+  });
+
+  it('renders detail lines (max stay, return ticket) and data-confidence', () => {
+    const blocks = buildCoordinatorVisaBlocks(
+      buildBooking(),
+      buildOutcome({ maxStayDays: 30, returnTicketRequired: true, confidence: 'auto' }),
+      LABEL,
+    );
+    const all = flattenText(blocks);
+    expect(all).toContain('Max stay: 30 days');
+    expect(all).toContain('Return/onward ticket required');
+    expect(all).toContain('Data confidence: auto');
   });
 
   it('notes null → no Notes line', () => {

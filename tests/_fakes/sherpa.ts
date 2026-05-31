@@ -8,6 +8,10 @@ const defaultOutcome: VisaCheckOutcome = Object.freeze({
   source: 'unknown',
   sourceUrl: null,
   confidence: 'unknown',
+  maxStayDays: null,
+  passportValidityMonths: null,
+  returnTicketRequired: false,
+  onwardTravelRequired: false,
 });
 
 export type SherpaFake = Readonly<{

@@ -59,6 +59,22 @@ describe('coordinator cards carry decision buttons', () => {
     expect(text).toContain('Checked bag');
   });
 
+  it('purchase card shows visa detail lines (max stay, return ticket) when present', () => {
+    const fresh = {
+      id: 'o1', carrier: 'LOT', priceUsd: 500, durationMinutes: 200, segments: 1, summary: 'KBP-LIS',
+      departAt: '2026-07-01T08:15:00Z', arriveAt: '2026-07-01T11:35:00Z',
+      departIata: 'KBP', arriveIata: 'LIS', carryOnIncluded: true, checkedBagsIncluded: true,
+    } as unknown as FlightOption;
+    const visaStatus = {
+      required: false, source: 'sqlite', notes: null, status: 'no_visa',
+      maxStayDays: 90, returnTicketRequired: true,
+    } as VisaCheckResult;
+    const text = sectionText(buildCoordinatorPurchaseBlocks(b, fresh, LABEL, visaStatus));
+    expect(text).toContain('Visa: not required');
+    expect(text).toContain('Max stay: 90 days');
+    expect(text).toContain('Return/onward ticket required');
+  });
+
   it('purchase card shows the person label, city/country route, and visa label', () => {
     const fresh = {
       id: 'o1', carrier: 'LOT', priceUsd: 500, durationMinutes: 200, segments: 1, summary: 'KBP-LIS',

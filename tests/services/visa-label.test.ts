@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { visaLabel } from '../../src/services/visa-label.js';
+import { visaLabel, visaDetailLines } from '../../src/services/visa-label.js';
 import type { VisaCheckResult } from '../../src/graph/state.js';
 
 const result = (overrides: Partial<VisaCheckResult>): VisaCheckResult => ({
@@ -36,5 +36,26 @@ describe('visaLabel', () => {
 
   it('maps a result with no status field to "unverified"', () => {
     expect(visaLabel(result({}))).toBe('unverified');
+  });
+});
+
+describe('visaDetailLines', () => {
+  it('renders max stay, passport validity, return-ticket and onward-travel when present', () => {
+    const lines = visaDetailLines({
+      maxStayDays: 90,
+      passportValidityMonths: 6,
+      returnTicketRequired: true,
+      onwardTravelRequired: true,
+    });
+    const joined = lines.join('\n');
+    expect(joined).toContain('90 days');
+    expect(joined).toContain('6');
+    expect(lines.some((l) => /return|onward ticket/i.test(l))).toBe(true);
+    expect(lines.some((l) => /onward travel/i.test(l))).toBe(true);
+  });
+
+  it('omits null/false fields (no empty bullets)', () => {
+    expect(visaDetailLines({ maxStayDays: null, returnTicketRequired: false })).toEqual([]);
+    expect(visaDetailLines({})).toEqual([]);
   });
 });

@@ -30,6 +30,10 @@ export type VisaCheckResult = {
   source: 'sqlite' | 'unknown';
   notes: string | null;
   status?: VisaStatus;
+  maxStayDays?: number | null;
+  passportValidityMonths?: number | null;
+  returnTicketRequired?: boolean;
+  onwardTravelRequired?: boolean;
 };
 
 export type ReceiptData = {

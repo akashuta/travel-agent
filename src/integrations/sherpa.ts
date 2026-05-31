@@ -13,6 +13,10 @@ export type VisaCheckOutcome = Readonly<{
   source: string;
   sourceUrl: string | null;
   confidence: VisaConfidence;
+  maxStayDays: number | null;
+  passportValidityMonths: number | null;
+  returnTicketRequired: boolean;
+  onwardTravelRequired: boolean;
 }>;
 
 export type VisaChecker = Readonly<{
@@ -33,6 +37,10 @@ const missingOutcome: VisaCheckOutcome = Object.freeze({
   source: 'unknown',
   sourceUrl: null,
   confidence: 'unknown',
+  maxStayDays: null,
+  passportValidityMonths: null,
+  returnTicketRequired: false,
+  onwardTravelRequired: false,
 });
 
 const baseOutcome = (
@@ -48,6 +56,10 @@ const baseOutcome = (
     source: row.source,
     sourceUrl: row.source_url,
     confidence: row.verified_by_human === 1 ? 'human-verified' : 'auto',
+    maxStayDays: row.max_stay_days,
+    passportValidityMonths: row.passport_validity_months,
+    returnTicketRequired: row.return_ticket_required === 1,
+    onwardTravelRequired: row.onward_travel_required === 1,
   });
 };
 

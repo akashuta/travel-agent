@@ -12,3 +12,20 @@ export const visaLabel = (visaStatus: VisaCheckResult | null | undefined): strin
   const status = visaStatus?.status;
   return status ? LABEL_BY_STATUS[status] : 'unverified';
 };
+
+export type VisaDetailFields = Readonly<{
+  maxStayDays?: number | null;
+  passportValidityMonths?: number | null;
+  returnTicketRequired?: boolean;
+  onwardTravelRequired?: boolean;
+}>;
+
+export const visaDetailLines = (f: VisaDetailFields): readonly string[] =>
+  [
+    f.maxStayDays != null ? `• Max stay: ${f.maxStayDays} days` : null,
+    f.passportValidityMonths != null
+      ? `• Passport must be valid ${f.passportValidityMonths}+ months`
+      : null,
+    f.returnTicketRequired ? '• Return/onward ticket required' : null,
+    f.onwardTravelRequired ? '• Proof of onward travel required' : null,
+  ].filter((line): line is string => line !== null);

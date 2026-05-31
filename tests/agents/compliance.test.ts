@@ -105,6 +105,10 @@ const buildOutcome = (overrides: Partial<VisaCheckOutcome> = {}): VisaCheckOutco
     source: 'wikipedia',
     sourceUrl: null,
     confidence: 'auto',
+    maxStayDays: null,
+    passportValidityMonths: null,
+    returnTicketRequired: false,
+    onwardTravelRequired: false,
     ...overrides,
   });
 
@@ -116,6 +120,7 @@ type Harness = Readonly<{
   transition: ReturnType<typeof vi.fn>;
   getLatestSearch: ReturnType<typeof vi.fn>;
   getSummariesForSearch: ReturnType<typeof vi.fn>;
+  updateBookingFields: ReturnType<typeof vi.fn>;
 }>;
 
 type HarnessOpts = {
@@ -270,7 +275,7 @@ describe('compliance.check — visa branches', () => {
       'compliance ok',
     );
     expect(h.updateBookingFields).toHaveBeenCalledWith(h.deps.db, 'b123', {
-      visaStatus: { status: 'no_visa', source: 'sqlite', notes: null, required: false },
+      visaStatus: { status: 'no_visa', source: 'sqlite', notes: null, required: false, maxStayDays: null, passportValidityMonths: null, returnTicketRequired: false, onwardTravelRequired: false },
     });
     expect(h.slack.sendCoordinatorDm).not.toHaveBeenCalled();
     expect(h.slack.sendEmployeeDm).toHaveBeenCalledTimes(1);
@@ -279,7 +284,7 @@ describe('compliance.check — visa branches', () => {
     expect(text).not.toContain(VISA_DISCLAIMER_EN);
     expect(text).not.toContain(VISA_DISCLAIMER_RU);
     expect(result).toEqual({
-      visaStatus: { status: 'no_visa', source: 'sqlite', notes: null, required: false },
+      visaStatus: { status: 'no_visa', source: 'sqlite', notes: null, required: false, maxStayDays: null, passportValidityMonths: null, returnTicketRequired: false, onwardTravelRequired: false },
       currentAgent: 'presentation.send',
     });
   });
@@ -308,6 +313,10 @@ describe('compliance.check — visa branches', () => {
       source: 'sqlite',
       notes: 'e-visa available online — Apply: https://evisa.example.com',
       required: true,
+      maxStayDays: null,
+      passportValidityMonths: null,
+      returnTicketRequired: false,
+      onwardTravelRequired: false,
     });
     expect(result.currentAgent).toBe('presentation.send');
     expect(h.slack.sendEmployeeDm).toHaveBeenCalledTimes(1);
@@ -338,6 +347,10 @@ describe('compliance.check — visa branches', () => {
       source: 'sqlite',
       notes: 'VoA $50',
       required: true,
+      maxStayDays: null,
+      passportValidityMonths: null,
+      returnTicketRequired: false,
+      onwardTravelRequired: false,
     });
     expect(h.slack.sendEmployeeDm).toHaveBeenCalledTimes(1);
     const [, blocks] = h.slack.sendEmployeeDm.mock.calls[0];
@@ -384,6 +397,10 @@ describe('compliance.check — visa branches', () => {
       source: 'sqlite',
       notes: 'embassy visit required',
       required: true,
+      maxStayDays: null,
+      passportValidityMonths: null,
+      returnTicketRequired: false,
+      onwardTravelRequired: false,
     });
     expect(result.currentAgent).toBe('escalation.nudgeCoordinator');
   });
