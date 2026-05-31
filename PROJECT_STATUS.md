@@ -305,22 +305,22 @@ warns the index is stale, run `npx gitnexus analyze` (or the global `gitnexus` b
    coordinator cards now render real **name + job title** via `getUserProfile`/`personLabel`.
    (If a long-running server still shows `<@mention>`, restart `pnpm dev` so it picks up the
    reinstalled token.) No further action needed.
-2. **Stale-button drift-guard (minor, latent).** Clicking old "Flight options" buttons after
-   the booking advanced to `Awaiting purchase` throws `Invalid transition: Awaiting purchase
-   → Escalated` — the state machine correctly rejects it (no corruption; logged as
-   `slack.action.error`), but the click silently does nothing. Add a status guard to the
-   presentation option/none/escalate handlers (mirror the confirmation `buildApplyConfirm`
-   drift guard) so stale clicks no-op cleanly. Also `presentation.applyOption.out_of_range`
-   when an option index no longer exists.
+2. ✅ **DONE — stale-button drift-guard.** `buildApplyOption`/`buildApplySelfBook`
+   (`src/agents/presentation/apply.ts`) now no-op (log `presentation.apply.drift_guard`) when
+   `status !== 'Awaiting employee'`, so clicking a stale options card after the booking
+   advanced to `Awaiting purchase` no longer attempts the invalid `Awaiting purchase →
+   Escalated` transition. `handleReply` was already guarded.
 3. **LangSmith trace quota (observability only).** Logs show repeated `429 Monthly unique
    traces usage limit exceeded`. Not a functional bug — bump the LangSmith plan or disable
    tracing for local runs.
 4. **Duffel is in TEST/sandbox mode** → synthetic, near-identical offers (carrier "Duffel
    Airways" is sandbox-only; in the last run all offers were ~$73–85 with the same schedule).
    Realistic flight variety needs a production Duffel key. Not a code bug — expected.
-5. **`confirmedFlightDetails` sheet column is writable but never written.** Populate it on
-   `Purchased` so the coordinator sees the booked flight in the Sheet (today only
-   `status`/`escalationReason`/baggage are synced via `buildSheetSync`).
+5. ✅ **DONE — `confirmedFlightDetails` is written to the Sheet.** `buildSheetSync` now writes a
+   `carrier · route · times · $price` summary (from `booking.selectedOption`) so the
+   coordinator sees the chosen flight in the Bookings tab. Hardened alongside: all agent sheet
+   writes now pass through `guardFormula` in `updateRow` (`src/integrations/sheets.ts`) — a
+   CSV/formula-injection guard (was applied only on the audit/budget paths before).
 6. ✅ **DONE — visa subsystem (TBA-32..39) is merged** (see §3b), and the **deeper visa
    fields (max-stay, passport validity, return/onward-ticket) are now surfaced** on the
    employee visa DM, the coordinator visa-escalation card, and the purchase card —
