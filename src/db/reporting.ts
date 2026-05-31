@@ -1,5 +1,5 @@
 import type { SqliteDatabase } from './connection.js';
-import { decodeBooking, type Booking, type BookingRow, type BookingStatus } from './schema.js';
+import { decodeBooking, type AuditLogRow, type Booking, type BookingRow, type BookingStatus } from './schema.js';
 
 const SELECT_BOOKING = `
   SELECT id, employee_id, status, departure_city, return_city, departure_airports,
@@ -69,3 +69,8 @@ export const listEmployees = (db: SqliteDatabase): readonly EmployeeCount[] => {
     .all() as readonly EmployeeCount[];
   return rows;
 };
+
+export const getAuditLog = (db: SqliteDatabase, bookingId: string): readonly AuditLogRow[] =>
+  db
+    .prepare('SELECT * FROM audit_log WHERE booking_id = ? ORDER BY id ASC')
+    .all(bookingId) as readonly AuditLogRow[];

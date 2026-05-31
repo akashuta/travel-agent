@@ -46,4 +46,8 @@ describe('reporting', () => {
     expect(emps.find((e) => e.employeeId === 'U1')?.count).toBe(2);
     expect(emps.length).toBe(2);
   });
+  it('filters by created_at date range', () => {
+    expect(listBookings(db, { from: '2999-01-01' }).length).toBe(0);
+    expect(listBookings(db, { to: '2999-12-31' }).length).toBe(3);
+  });
 });
