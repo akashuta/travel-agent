@@ -11,6 +11,8 @@ import { registerActionHandlers, wireGlobalErrorHandler, registerMessageHandler 
 import { buildMessageHandler } from './integrations/slack-inbound-messages.js';
 import { buildSlackFiles } from './integrations/slack-files.js';
 import { buildServer } from './server.js';
+import { buildAuth } from './integrations/auth.js';
+import { registerWebStatic } from './server/web-static.js';
 import { buildSlackApp, noopSlackHandle, type SlackApp, type SlackHandle } from './slack/app.js';
 import { buildWiredAgents } from './integrations/wire-boot.js';
 import { buildJobsPort, buildSheetsPort } from './integrations/wire.js';
@@ -171,13 +173,19 @@ export const boot = async (): Promise<BootHandles> => {
     await graph.invoke(initialBookingState(booking));
   };
 
+  const auth = env.BETTER_AUTH_SECRET ? buildAuth(db, env) : undefined;
   const fastify = buildServer({
     logger,
     nodeEnv: env.NODE_ENV,
     version: PACKAGE_VERSION,
     db,
     runBooking,
+    auth,
+    webOrigin: env.WEB_ORIGIN,
   });
+  if (env.NODE_ENV === 'production' && auth) {
+    await registerWebStatic(fastify, env.WEB_DIST_PATH);
+  }
   await fastify.listen({ port: env.PORT ?? DEFAULT_PORT, host: '0.0.0.0' });
   logger.info({ event: 'http-listening', port: env.PORT }, 'fastify listening');
 

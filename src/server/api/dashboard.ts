@@ -1,5 +1,6 @@
-import type { FastifyInstance, preHandlerHookHandler } from 'fastify';
+import type { preHandlerAsyncHookHandler } from 'fastify';
 import type { SqliteDatabase } from '../../db/connection.js';
+import type { DevRouteHost } from '../dev-bookings.js';
 import { countByStatus, listBookings } from '../../db/reporting.js';
 import {
   buildDashboardSummary,
@@ -7,9 +8,9 @@ import {
   AWAITING_COORDINATOR_STATUSES,
 } from '../../config/booking-metrics.js';
 
-export type DashboardRoutesDeps = Readonly<{ db: SqliteDatabase; guard: preHandlerHookHandler }>;
+export type DashboardRoutesDeps = Readonly<{ db: SqliteDatabase; guard: preHandlerAsyncHookHandler }>;
 
-export const registerDashboardRoutes = (app: FastifyInstance, deps: DashboardRoutesDeps): void => {
+export const registerDashboardRoutes = (app: DevRouteHost, deps: DashboardRoutesDeps): void => {
   const { db, guard } = deps;
 
   app.get('/api/dashboard/summary', { preHandler: guard }, async () => ({

@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import type { FastifyInstance, preHandlerAsyncHookHandler } from 'fastify';
+import type { preHandlerAsyncHookHandler } from 'fastify';
 import { z } from 'zod';
 import type { SqliteDatabase } from '../../db/connection.js';
-import type { RunBooking } from '../dev-bookings.js';
+import type { DevRouteHost, RunBooking } from '../dev-bookings.js';
 import { getBookingById, insertBooking, updateBookingFields } from '../../db/queries.js';
 import { listBookings, type BookingFilters } from '../../db/reporting.js';
 import type { BookingStatus } from '../../services/state-machine.js';
@@ -14,7 +14,7 @@ export type BookingRoutesDeps = Readonly<{
   guard: preHandlerAsyncHookHandler;
 }>;
 
-export const registerBookingRoutes = (app: FastifyInstance, deps: BookingRoutesDeps): void => {
+export const registerBookingRoutes = (app: DevRouteHost, deps: BookingRoutesDeps): void => {
   const { db, guard } = deps;
 
   app.get('/api/bookings', { preHandler: guard }, async (request) => {

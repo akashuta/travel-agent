@@ -27,6 +27,7 @@ export const LOG_REDACT_PATHS: readonly string[] = [
   '*.SLACK_SIGNING_SECRET',
   '*.DUFFEL_API_KEY',
   '*.REDIS_URL',
+  '*.BETTER_AUTH_SECRET',
   'headers.authorization',
   'headers.cookie',
   'headers["set-cookie"]',

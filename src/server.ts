@@ -1,8 +1,15 @@
 import Fastify from 'fastify';
+import fastifyCors from '@fastify/cors';
 import type { Logger } from './utils/logger.js';
 import type { SqliteDatabase } from './db/connection.js';
 import { HEALTH_ROUTE_PATH } from './config/constants.js';
 import { registerDevBookings, type RunBooking } from './server/dev-bookings.js';
+import type { Auth } from './integrations/auth.js';
+import { requireSession } from './server/auth-guard.js';
+import { registerBookingRoutes } from './server/api/bookings.js';
+import { registerDashboardRoutes } from './server/api/dashboard.js';
+import { registerAuditRoutes } from './server/api/audit.js';
+import { mountAuthHandler } from './server/auth-mount.js';
 
 export type ServerDeps = Readonly<{
   logger: Logger;
@@ -10,14 +17,11 @@ export type ServerDeps = Readonly<{
   version: string;
   db?: SqliteDatabase;
   runBooking?: RunBooking;
+  auth?: Auth;
+  webOrigin?: string;
 }>;
 
-type HealthPayload = Readonly<{
-  status: 'ok';
-  uptimeMs: number;
-  version: string;
-  env: string;
-}>;
+type HealthPayload = Readonly<{ status: 'ok'; uptimeMs: number; version: string; env: string }>;
 
 const healthPayload = (deps: ServerDeps): HealthPayload => ({
   status: 'ok',
@@ -31,6 +35,14 @@ export const buildServer = (deps: ServerDeps) => {
   app.get(HEALTH_ROUTE_PATH, async () => healthPayload(deps));
   if (deps.nodeEnv !== 'production' && deps.db && deps.runBooking) {
     registerDevBookings(app, { db: deps.db, runBooking: deps.runBooking });
+  }
+  if (deps.auth && deps.db && deps.runBooking) {
+    if (deps.webOrigin) app.register(fastifyCors, { origin: deps.webOrigin, credentials: true });
+    mountAuthHandler(app, deps.auth);
+    const guard = requireSession(deps.auth);
+    registerBookingRoutes(app, { db: deps.db, runBooking: deps.runBooking, guard });
+    registerDashboardRoutes(app, { db: deps.db, guard });
+    registerAuditRoutes(app, { db: deps.db, guard });
   }
   return app;
 };

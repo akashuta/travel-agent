@@ -1,10 +1,11 @@
-import type { FastifyInstance, preHandlerHookHandler } from 'fastify';
+import type { preHandlerAsyncHookHandler } from 'fastify';
 import type { SqliteDatabase } from '../../db/connection.js';
+import type { DevRouteHost } from '../dev-bookings.js';
 import { getAuditLog, listEmployees } from '../../db/reporting.js';
 
-export type AuditRoutesDeps = Readonly<{ db: SqliteDatabase; guard: preHandlerHookHandler }>;
+export type AuditRoutesDeps = Readonly<{ db: SqliteDatabase; guard: preHandlerAsyncHookHandler }>;
 
-export const registerAuditRoutes = (app: FastifyInstance, deps: AuditRoutesDeps): void => {
+export const registerAuditRoutes = (app: DevRouteHost, deps: AuditRoutesDeps): void => {
   const { db, guard } = deps;
 
   app.get('/api/audit-log', { preHandler: guard }, async (request, reply) => {
