@@ -6,6 +6,7 @@ export const QUEUE = Object.freeze({
   receiptEscalation: 'receipt-escalation',
   sheetSync: 'sheet-sync',
   offerRefresh: 'offer-refresh',
+  visaRefresh: 'visa-refresh',
   deadLetter: 'dead-letter',
 } as const);
 
@@ -22,6 +23,7 @@ export const ALL_MAIN_QUEUES: readonly MainQueueName[] = Object.freeze([
   QUEUE.receiptEscalation,
   QUEUE.sheetSync,
   QUEUE.offerRefresh,
+  QUEUE.visaRefresh,
 ]);
 
 export const ALL_QUEUES: readonly QueueName[] = Object.freeze([

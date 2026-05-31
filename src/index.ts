@@ -14,6 +14,7 @@ import { buildServer } from './server.js';
 import { buildSlackApp, noopSlackHandle, type SlackApp, type SlackHandle } from './slack/app.js';
 import { buildWiredAgents } from './integrations/wire-boot.js';
 import { buildJobsPort, buildSheetsPort } from './integrations/wire.js';
+import { sendBlocks } from './integrations/slack.js';
 import { buildSheetsApi, buildSheetsClient } from './integrations/sheets.js';
 import { stubSheetsPort } from './integrations/stub-ports.js';
 import { buildSheetSync } from './services/sheet-sync.js';
@@ -188,6 +189,11 @@ export const boot = async (): Promise<BootHandles> => {
     logger.warn({ event: 'slack-skipped' }, 'SKIP_SLACK=true — slack not constructed');
   }
 
+  const visaSlackPost = slackApp
+    ? (channel: string, blocks: readonly Readonly<Record<string, unknown>>[], fallback: string) =>
+        sendBlocks({ app: slackApp, logger }, channel, blocks, fallback)
+    : undefined;
+
   const scheduler = env.WORKERS_ENABLED
     ? await startScheduler({
         env,
@@ -198,6 +204,7 @@ export const boot = async (): Promise<BootHandles> => {
         sheets: sheetsPort,
         startBooking: runBooking,
         logger,
+        slackPost: visaSlackPost,
       })
     : null;
 

@@ -8,6 +8,7 @@ import { makeReceiptReminderHandler } from './receipt-reminder.js';
 import { makeReceiptEscalationHandler } from './receipt-escalation.js';
 import { makeSheetSyncHandler } from './sheet-sync.js';
 import { makeOfferRefreshHandler } from './offer-refresh.js';
+import { makeVisaRefreshHandler } from './visa-refresh.js';
 
 export type HandlerFactory = (deps: HandlerDeps) => Processor<JobData>;
 
@@ -20,4 +21,5 @@ export const HANDLER_FACTORIES: Readonly<Record<Exclude<QueueName, 'dead-letter'
     [QUEUE.receiptEscalation]: makeReceiptEscalationHandler,
     [QUEUE.sheetSync]: makeSheetSyncHandler,
     [QUEUE.offerRefresh]: makeOfferRefreshHandler,
+    [QUEUE.visaRefresh]: makeVisaRefreshHandler,
   });

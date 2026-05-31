@@ -33,6 +33,7 @@ describe.skipIf(!REDIS_URL)('scheduler (Redis)', () => {
   const env = buildFakeEnv({
     SHEET_SYNC_INTERVAL_MS: 5_000,
     WORKERS_ENABLED: true,
+    VISA_REFRESH_CRON: '0 4 * * *',
   } as Partial<import('../../src/config/env.js').Env>);
   const queries: QueriesShim = {
     getBookingById: (): Booking | null => buildBooking(),
@@ -68,6 +69,7 @@ describe.skipIf(!REDIS_URL)('scheduler (Redis)', () => {
       'receipt-escalation',
       'sheet-sync',
       'offer-refresh',
+      'visa-refresh',
       'dead-letter',
     ];
     await Promise.all(
@@ -98,7 +100,13 @@ describe.skipIf(!REDIS_URL)('scheduler (Redis)', () => {
     expect(schedulers[0]?.every).toBe(5_000);
   });
 
-  it('exposes all eight queues', () => {
-    expect(Object.keys(handle!.queues).length).toBe(8);
+  it('exposes all nine queues', () => {
+    expect(Object.keys(handle!.queues).length).toBe(9);
+  });
+
+  it('creates a visa-refresh repeatable scheduler with the cron pattern', async () => {
+    const schedulers = await handle!.queues['visa-refresh'].getJobSchedulers();
+    expect(schedulers.length).toBeGreaterThanOrEqual(1);
+    expect(schedulers[0]?.pattern).toBe('0 4 * * *');
   });
 });

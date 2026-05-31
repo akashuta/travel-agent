@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { QUEUE, ALL_MAIN_QUEUES, DEAD_LETTER_QUEUE } from '../../src/jobs/queue-names.js';
 
 describe('queue-names', () => {
-  it('exposes seven main queues plus a dead-letter queue', () => {
-    expect(ALL_MAIN_QUEUES.length).toBe(7);
+  it('exposes eight main queues plus a dead-letter queue', () => {
+    expect(ALL_MAIN_QUEUES.length).toBe(8);
     expect(DEAD_LETTER_QUEUE).toBe('dead-letter');
   });
 
@@ -24,6 +24,7 @@ describe('queue-names', () => {
     expect(QUEUE.receiptEscalation).toBe('receipt-escalation');
     expect(QUEUE.sheetSync).toBe('sheet-sync');
     expect(QUEUE.offerRefresh).toBe('offer-refresh');
+    expect(QUEUE.visaRefresh).toBe('visa-refresh');
     expect(QUEUE.deadLetter).toBe('dead-letter');
   });
 });

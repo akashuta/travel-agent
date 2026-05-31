@@ -13,7 +13,7 @@ import {
 import { createQueues, closeQueues } from './queues.js';
 import { createWorkers, closeWorkers } from './workers.js';
 import { QUEUE } from './queue-names.js';
-import { sheetSyncJobOptions } from './options.js';
+import { sheetSyncJobOptions, visaRefreshJobOptions } from './options.js';
 
 export type SchedulerStartInput = Readonly<{
   env: Env;
@@ -24,6 +24,7 @@ export type SchedulerStartInput = Readonly<{
   sheets: SheetsPort;
   startBooking: (booking: Booking) => Promise<void>;
   logger: pino.Logger;
+  slackPost?: HandlerDeps['slackPost'];
   redisUrl?: string;
 }>;
 
@@ -56,6 +57,18 @@ const upsertSheetSync = async (queues: Queues, env: Env): Promise<void> => {
   );
 };
 
+const upsertVisaRefresh = async (queues: Queues, env: Env): Promise<void> => {
+  await queues[QUEUE.visaRefresh].upsertJobScheduler(
+    'visa-refresh',
+    { pattern: env.VISA_REFRESH_CRON, tz: 'UTC' },
+    {
+      name: QUEUE.visaRefresh,
+      data: { bookingId: 'visa-refresh', enqueuedAt: Date.now() },
+      opts: visaRefreshJobOptions(env),
+    },
+  );
+};
+
 export const startScheduler = async (input: SchedulerStartInput): Promise<SchedulerHandle> => {
   if (!input.env.WORKERS_ENABLED) {
     input.logger.warn({ event: 'scheduler-disabled' }, 'WORKERS_ENABLED=false, scheduler skipped');
@@ -73,9 +86,11 @@ export const startScheduler = async (input: SchedulerStartInput): Promise<Schedu
     sheets: input.sheets,
     startBooking: input.startBooking,
     logger: input.logger,
+    slackPost: input.slackPost,
   };
   const { workers, detach } = createWorkers(conn, deps, queues);
   await upsertSheetSync(queues, input.env);
+  await upsertVisaRefresh(queues, input.env);
   input.logger.info(
     { event: 'scheduler-started', queues: Object.keys(queues), workers: workers.length },
     'BullMQ scheduler started',

@@ -46,5 +46,10 @@ export type HandlerDeps = Readonly<{
   sheets: SheetsPort;
   startBooking: (booking: Booking) => Promise<void>;
   logger: pino.Logger;
+  slackPost?: (
+    channel: string,
+    blocks: readonly Readonly<Record<string, unknown>>[],
+    fallbackText: string,
+  ) => Promise<unknown>;
 }>;
 

@@ -16,3 +16,8 @@ export const sheetSyncJobOptions = (env: Env): JobsOptions => ({
   ...defaultJobOptions(env),
   backoff: { type: 'exponential', delay: SHEET_SYNC_BACKOFF_MS },
 });
+
+export const visaRefreshJobOptions = (env: Env): JobsOptions => ({
+  ...defaultJobOptions(env),
+  attempts: 1,
+});
