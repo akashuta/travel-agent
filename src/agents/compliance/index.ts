@@ -1,6 +1,6 @@
 import type { Logger } from '../../utils/logger.js';
 import type { BookingState, Booking as StateBooking } from '../../graph/state.js';
-import type { Booking as DbBooking } from '../../db/schema.js';
+import type { Booking as DbBooking, BookingPatch } from '../../db/schema.js';
 import type { SqliteDatabase } from '../../db/connection.js';
 import type {
   JobsPort,
@@ -31,6 +31,7 @@ export type ComplianceQueries = Readonly<{
   getBookingById: (db: SqliteDatabase, bookingId: string) => DbBooking | null;
   getLatestSearch: typeof GetLatestSearchFn;
   getSummariesForSearch: typeof GetSummariesForSearchFn;
+  updateBookingFields?: (db: SqliteDatabase, id: string, patch: BookingPatch) => DbBooking;
 }>;
 
 export type ComplianceDeps = Readonly<{

@@ -110,8 +110,9 @@ const handleStable = async (
   fresh: FlightOption,
 ): Promise<Partial<BookingState>> => {
   const label = await fetchPersonLabel(deps.slack, b.employeeId);
+  const visa = state.visaStatus ?? deps.queries.getBookingById(deps.db, b.bookingId)?.visaStatus ?? null;
   await deps.slack.sendCoordinatorDm(
-    buildCoordinatorPurchaseBlocks(b, fresh, label, state.visaStatus),
+    buildCoordinatorPurchaseBlocks(b, fresh, label, visa),
     `Booking ${b.bookingId}: ready for coordinator purchase`,
   );
   return {

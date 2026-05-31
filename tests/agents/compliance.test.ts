@@ -147,12 +147,14 @@ const buildHarness = (opts: HarnessOpts = {}): Harness => {
     opts.summaries ?? [buildSummaryRow('sum1', 's1', 1, 800)];
   const getLatestSearch = vi.fn(() => searchRow);
   const getSummariesForSearch = vi.fn(() => summaries);
+  const updateBookingFields = vi.fn();
   const deps: ComplianceDeps = {
     db: {} as ComplianceDeps['db'],
     queries: {
       getBookingById: () => null,
       getLatestSearch,
       getSummariesForSearch,
+      updateBookingFields,
     },
     sherpa,
     slack,
@@ -172,6 +174,7 @@ const buildHarness = (opts: HarnessOpts = {}): Harness => {
     transition,
     getLatestSearch,
     getSummariesForSearch,
+    updateBookingFields,
   };
 };
 
@@ -266,6 +269,9 @@ describe('compliance.check — visa branches', () => {
       'Awaiting employee',
       'compliance ok',
     );
+    expect(h.updateBookingFields).toHaveBeenCalledWith(h.deps.db, 'b123', {
+      visaStatus: { status: 'no_visa', source: 'sqlite', notes: null, required: false },
+    });
     expect(h.slack.sendCoordinatorDm).not.toHaveBeenCalled();
     expect(h.slack.sendEmployeeDm).toHaveBeenCalledTimes(1);
     const [, blocks] = h.slack.sendEmployeeDm.mock.calls[0];

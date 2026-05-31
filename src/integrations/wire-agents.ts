@@ -95,7 +95,7 @@ export const assembleAgentDeps = (input: AssembleInput): BuildAgentsDeps => {
     search: searchDeps,
     compliance: {
       db,
-      queries: { getBookingById, ...searchReadQueries },
+      queries: { getBookingById, updateBookingFields, ...searchReadQueries },
       sherpa: ports.sherpa,
       slack: ports.slack,
       jobs: ports.jobs,

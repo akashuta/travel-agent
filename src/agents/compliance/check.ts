@@ -87,6 +87,7 @@ export const runVisaStep = async (
   const destinationCountry = resolveCountry(b.destination) ?? b.destination;
   const outcome = await deps.sherpa.checkVisa(b.passportCountry, destinationCountry, []);
   const visaStatus: VisaCheckResult = toVisaCheckResult(outcome);
+  deps.queries.updateBookingFields?.(deps.db, b.bookingId, { visaStatus });
   if (outcome.confidence === 'unknown') {
     await deps.stateMachine.transition(
       b.bookingId,
