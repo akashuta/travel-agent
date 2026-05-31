@@ -2,7 +2,7 @@ import type { Booking as StateBooking, FlightOption } from '../../graph/state.js
 import type { DuffelSearchParams, DuffelSearchResult } from '../../integrations/duffel.js';
 import type { DuffelOptionSummary } from '../../integrations/duffel-mapper.js';
 import type { FlightSearchSource } from '../../db/flight-search.js';
-import { sanitizeJson } from '../../utils/sanitize.js';
+import { sanitizeJson, sanitizeReason } from '../../utils/sanitize.js';
 import { buildParams, resolveLegs, summariseParams } from './build-params.js';
 import { filterSummaries, priceRange, topThree } from './filter-sort.js';
 import { type SearchDeps, persistSearch } from './shared.js';
@@ -24,9 +24,22 @@ const RETRY_DELAYS_MS: readonly number[] = [0, 200, 800];
 const sleep = (ms: number): Promise<void> =>
   ms <= 0 ? Promise.resolve() : new Promise((resolve) => setTimeout(resolve, ms));
 
+const firstErrorMessage = (errors: unknown): string => {
+  if (!Array.isArray(errors)) return '';
+  const first = errors.find((e) => e && typeof e === 'object') as
+    | { message?: unknown; title?: unknown }
+    | undefined;
+  const msg = first?.message ?? first?.title;
+  return typeof msg === 'string' ? msg : '';
+};
+
 export const errorCode = (err: unknown): string => {
-  if (err && typeof err === 'object' && 'code' in err && typeof (err as { code: unknown }).code === 'string') {
-    return (err as { code: string }).code;
+  if (err && typeof err === 'object') {
+    const e = err as { code?: unknown; message?: unknown; errors?: unknown };
+    if (typeof e.code === 'string' && e.code.trim() !== '') return e.code;
+    const fromErrors = firstErrorMessage(e.errors);
+    if (fromErrors.trim() !== '') return fromErrors;
+    if (typeof e.message === 'string' && e.message.trim() !== '') return e.message;
   }
   if (err instanceof Error) return err.message;
   return String(err);
@@ -100,7 +113,7 @@ export const runSearchCore = async (
   const flat = await runSearches(deps, params).then(
     (s) => ({ ok: true as const, summaries: s }),
     (err) => {
-      const code = errorCode(err);
+      const code = sanitizeReason(errorCode(err));
       deps.logger.warn(
         { event: 'search.core.duffel_error', bookingId: booking.bookingId, code },
         'duffel error during search core',

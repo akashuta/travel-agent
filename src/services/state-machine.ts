@@ -84,9 +84,14 @@ const runTxn = (
       throw new InvalidTransitionError({ from: row.status, to: newStatus, bookingId });
     }
     const at = deps.now().toISOString();
-    const info = deps.db
-      .prepare('UPDATE bookings SET status = ?, updated_at = ? WHERE id = ?')
-      .run(newStatus, at, bookingId);
+    const info =
+      newStatus === 'Escalated' && reason !== null
+        ? deps.db
+            .prepare('UPDATE bookings SET status = ?, updated_at = ?, escalation_reason = ? WHERE id = ?')
+            .run(newStatus, at, reason, bookingId)
+        : deps.db
+            .prepare('UPDATE bookings SET status = ?, updated_at = ? WHERE id = ?')
+            .run(newStatus, at, bookingId);
     if (info.changes !== 1) {
       throw new BookingMissingError({ bookingId, attemptedTo: newStatus });
     }

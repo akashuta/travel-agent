@@ -35,13 +35,14 @@ export const registerBookingRoutes = (app: DevRouteHost, deps: BookingRoutesDeps
     return { booking };
   });
 
+  const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'must be an ISO date (YYYY-MM-DD)');
   const createSchema = z.object({
     employeeSlackId: z.string().min(1),
     departureCity: z.string().min(1),
     destination: z.string().min(1),
-    dateFrom: z.string().min(1),
-    dateTo: z.string().min(1).optional(),
-    returnDate: z.string().min(1).optional(),
+    dateFrom: isoDate,
+    dateTo: isoDate.optional(),
+    returnDate: isoDate.optional(),
     passportCountry: z.string().length(2),
     baggageOutbound: z.enum(['carry-on', 'checked', 'none']),
     baggageReturn: z.enum(['carry-on', 'checked', 'none']).default('none'),

@@ -29,4 +29,18 @@ describe('POST /api/bookings', () => {
     expect(res.json().bookingId).toBeTruthy();
     expect(runBooking).toHaveBeenCalledOnce();
   });
+
+  it('400s on non-ISO dateFrom', async () => {
+    const app = newTestApp();
+    registerBookingRoutes(app, { db, runBooking: async () => undefined, guard: async () => undefined });
+    const res = await app.inject({ method: 'POST', url: '/api/bookings', payload: { ...valid, dateFrom: '23.06.2026' } });
+    expect(res.statusCode).toBe(400);
+  });
+
+  it('400s on non-ISO dateTo', async () => {
+    const app = newTestApp();
+    registerBookingRoutes(app, { db, runBooking: async () => undefined, guard: async () => undefined });
+    const res = await app.inject({ method: 'POST', url: '/api/bookings', payload: { ...valid, dateTo: '20.07.2026' } });
+    expect(res.statusCode).toBe(400);
+  });
 });

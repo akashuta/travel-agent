@@ -188,3 +188,31 @@ describe('transition() invalid edge', () => {
     );
   });
 });
+
+describe('transition() persists escalation_reason', () => {
+  it('writes the reason onto the booking row when moving to Escalated', async () => {
+    const { db } = fresh();
+    const booking = insertBooking(db, sampleBooking({ status: 'Pending' }));
+    const { deps } = buildDeps(db);
+
+    await transition(deps, booking.bookingId, 'Escalated', 'duffel error: departure_date invalid');
+
+    const row = db
+      .prepare('SELECT escalation_reason FROM bookings WHERE id = ?')
+      .get(booking.bookingId) as { escalation_reason: string | null };
+    expect(row.escalation_reason).toBe('duffel error: departure_date invalid');
+  });
+
+  it('leaves escalation_reason null on non-escalation transitions', async () => {
+    const { db } = fresh();
+    const booking = insertBooking(db, sampleBooking({ status: 'Pending' }));
+    const { deps } = buildDeps(db);
+
+    await transition(deps, booking.bookingId, 'Awaiting confirmation', 'employee replied yes');
+
+    const row = db
+      .prepare('SELECT escalation_reason FROM bookings WHERE id = ?')
+      .get(booking.bookingId) as { escalation_reason: string | null };
+    expect(row.escalation_reason).toBeNull();
+  });
+});
