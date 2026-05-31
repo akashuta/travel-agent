@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import Fastify from 'fastify';
 import { openDatabase } from '../../src/db/connection.js';
 import { runMigrations } from '../../src/db/migrate.js';
 import { insertBooking } from '../../src/db/queries.js';
 import { registerDashboardRoutes } from '../../src/server/api/dashboard.js';
 import type { NewBooking } from '../../src/db/schema.js';
+import { newTestApp } from './test-app.js';
 
 const nb = (status: NewBooking['status']): NewBooking => ({
   bookingId: crypto.randomUUID(), employeeId: 'U1', status, departureCity: 'London',
@@ -22,7 +22,7 @@ describe('GET /api/dashboard/summary', () => {
   it('returns rolled-up metrics', async () => {
     insertBooking(db, nb('Awaiting employee'));
     insertBooking(db, nb('Purchased'));
-    const app = Fastify();
+    const app = newTestApp();
     registerDashboardRoutes(app, { db, guard: async () => undefined });
     const res = await app.inject({ method: 'GET', url: '/api/dashboard/summary' });
     expect(res.statusCode).toBe(200);

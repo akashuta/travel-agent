@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import Fastify from 'fastify';
 import { openDatabase } from '../../src/db/connection.js';
 import { runMigrations } from '../../src/db/migrate.js';
 import { insertBooking } from '../../src/db/queries.js';
 import { registerBookingRoutes } from '../../src/server/api/bookings.js';
 import type { NewBooking } from '../../src/db/schema.js';
+import { newTestApp } from './test-app.js';
 
 const passGuard = async () => undefined;
 const nb = (over: Partial<NewBooking>): NewBooking => ({
@@ -17,7 +17,7 @@ const nb = (over: Partial<NewBooking>): NewBooking => ({
 });
 
 const build = (db: ReturnType<typeof openDatabase>) => {
-  const app = Fastify();
+  const app = newTestApp();
   registerBookingRoutes(app, { db, runBooking: async () => undefined, guard: passGuard });
   return app;
 };

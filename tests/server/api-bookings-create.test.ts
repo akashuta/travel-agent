@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import Fastify from 'fastify';
 import { openDatabase } from '../../src/db/connection.js';
 import { runMigrations } from '../../src/db/migrate.js';
 import { registerBookingRoutes } from '../../src/server/api/bookings.js';
+import { newTestApp } from './test-app.js';
 
 const valid = {
   employeeSlackId: 'U1', departureCity: 'London', destination: 'Lisbon',
@@ -14,7 +14,7 @@ describe('POST /api/bookings', () => {
   beforeEach(() => { db = openDatabase(':memory:'); runMigrations(db); });
 
   it('400s on invalid body', async () => {
-    const app = Fastify();
+    const app = newTestApp();
     registerBookingRoutes(app, { db, runBooking: async () => undefined, guard: async () => undefined });
     const res = await app.inject({ method: 'POST', url: '/api/bookings', payload: { departureCity: 'X' } });
     expect(res.statusCode).toBe(400);
@@ -22,7 +22,7 @@ describe('POST /api/bookings', () => {
 
   it('creates a booking and invokes runBooking', async () => {
     const runBooking = vi.fn(async () => undefined);
-    const app = Fastify();
+    const app = newTestApp();
     registerBookingRoutes(app, { db, runBooking, guard: async () => undefined });
     const res = await app.inject({ method: 'POST', url: '/api/bookings', payload: valid });
     expect(res.statusCode).toBe(200);
