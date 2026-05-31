@@ -12,7 +12,14 @@ import type { MainQueueName } from '../jobs/queue-names.js';
 import type { JobData } from '../jobs/types.js';
 import type { FlightOption, ReceiptData } from '../graph/state.js';
 
+export type UserProfile = Readonly<{
+  realName: string | null;
+  displayName: string | null;
+  title: string | null;
+}>;
+
 export type SlackPort = Readonly<{
+  getUserProfile(slackId: string): Promise<UserProfile>;
   sendEmployeeDm(
     employeeSlackId: string,
     blocks: readonly SlackBlock[],

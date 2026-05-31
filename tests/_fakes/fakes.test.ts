@@ -5,6 +5,7 @@ describe('createPortsFake', () => {
   it('exposes vi.fn-backed methods for every port', () => {
     const ports = createPortsFake();
     const fns = [
+      ports.slack.getUserProfile,
       ports.slack.sendEmployeeDm,
       ports.slack.sendCoordinatorDm,
       ports.slack.sendEscalation,
@@ -33,6 +34,11 @@ describe('createPortsFake', () => {
     await expect(
       ports.slack.sendCoordinatorDm([], 'fallback'),
     ).resolves.toEqual({ channel: 'C-test', ts: '1234.5' });
+    await expect(ports.slack.getUserProfile('U1')).resolves.toEqual({
+      realName: null,
+      displayName: null,
+      title: null,
+    });
   });
 
   it('resolves Gmail and Sheets and Jobs to sensible defaults', async () => {

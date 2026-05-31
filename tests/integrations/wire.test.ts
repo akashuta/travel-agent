@@ -35,13 +35,16 @@ const fakeEnv = (): Env =>
 const silent = (): Logger =>
   pino({ level: 'silent' }, { write: () => true } as unknown as NodeJS.WritableStream);
 
-const buildSlackApp = (): { app: SlackApp; open: ReturnType<typeof vi.fn>; post: ReturnType<typeof vi.fn> } => {
+const buildSlackApp = (
+  init: { usersInfo?: ReturnType<typeof vi.fn> } = {},
+): { app: SlackApp; open: ReturnType<typeof vi.fn>; post: ReturnType<typeof vi.fn>; usersInfo: ReturnType<typeof vi.fn> } => {
   const open = vi.fn(async (p: { users: string }) => ({ channel: { id: `D${p.users}` } }));
   const post = vi.fn(async () => ({ ts: 't1' }));
+  const usersInfo = init.usersInfo ?? vi.fn(async () => ({ user: undefined }));
   const app = {
-    client: { conversations: { open }, chat: { postMessage: post } },
+    client: { conversations: { open }, chat: { postMessage: post }, users: { info: usersInfo } },
   } as unknown as SlackApp;
-  return { app, open, post };
+  return { app, open, post, usersInfo };
 };
 
 const buildFakeJob = (id: string): { id: string; remove: ReturnType<typeof vi.fn> } =>
@@ -101,6 +104,37 @@ describe('buildPorts', () => {
       blocks,
     });
     expect(open.mock.invocationCallOrder[0]).toBeLessThan(post.mock.invocationCallOrder[0] ?? 0);
+  });
+
+  it('getUserProfile reads real_name + profile.display_name + profile.title', async () => {
+    const usersInfo = vi.fn(async () => ({
+      user: { real_name: 'Ada Lovelace', profile: { display_name: 'ada', title: 'Engineer' } },
+    }));
+    const { app } = buildSlackApp({ usersInfo });
+    const ports = buildPorts(
+      buildDeps({ slack: { app, logger: silent(), coordinatorChannelId: 'C-COORD' } }),
+    );
+    await expect(ports.slack.getUserProfile('U7')).resolves.toEqual({
+      realName: 'Ada Lovelace',
+      displayName: 'ada',
+      title: 'Engineer',
+    });
+    expect(usersInfo).toHaveBeenCalledWith({ user: 'U7' });
+  });
+
+  it('getUserProfile returns an all-null profile when users.info throws', async () => {
+    const usersInfo = vi.fn(async () => {
+      throw new Error('slack down');
+    });
+    const { app } = buildSlackApp({ usersInfo });
+    const ports = buildPorts(
+      buildDeps({ slack: { app, logger: silent(), coordinatorChannelId: 'C-COORD' } }),
+    );
+    await expect(ports.slack.getUserProfile('U7')).resolves.toEqual({
+      realName: null,
+      displayName: null,
+      title: null,
+    });
   });
 
   it('sendCoordinatorDm posts to the configured coordinator channel without openDm', async () => {

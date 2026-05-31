@@ -50,6 +50,23 @@ export type BuildPortsDeps = Readonly<{
 export const buildSlackPort = (deps: SlackWireDeps): SlackPort => {
   const slackDeps = Object.freeze({ app: deps.app, logger: deps.logger });
   const port: SlackPort = {
+    getUserProfile: async (slackId) => {
+      try {
+        const res = await deps.app.client.users.info({ user: slackId });
+        const user = res.user;
+        return {
+          realName: user?.real_name ?? null,
+          displayName: user?.profile?.display_name ?? null,
+          title: user?.profile?.title ?? null,
+        };
+      } catch (err) {
+        deps.logger.warn(
+          { event: 'slack.getUserProfile.failed', slackId, err },
+          'users.info failed — returning empty profile',
+        );
+        return { realName: null, displayName: null, title: null };
+      }
+    },
     sendEmployeeDm: async (employeeSlackId, blocks, fallbackText) => {
       const channel = await openDm(slackDeps, employeeSlackId);
       return sendBlocks(slackDeps, channel, blocks, fallbackText);
