@@ -141,6 +141,22 @@ demonym 404s and that passport silently yields no rows — e.g. it is `Argentine
 | `src/config/visa-groups.yaml` | Regional-bloc definitions for `expandGroupRules`. |
 | `docs/specs/2026-05-31-visa-daily-refresh-design.md`, `docs/plans/tba-39-visa-daily-refresh.md` | Design + step-by-step plan. |
 
+## Seed snapshot & restore (avoid re-ingesting)
+
+A full ingest is ~95 min and costs LLM calls, so a populated snapshot is kept as a
+backup (gitignored binary, not committed). 2026-05-31 snapshot:
+`/Users/izual/travel-agent/data/visa-rules-seed-2026-05-31.sqlite` — 18 passports,
+`visa_rules` = 3153 Wikipedia + 1212 intra-bloc group rows, `country_meta` = 247,
+`visa_ingest_pages` = 18 (Canada/CA pending — its Wikipedia table didn't match the
+extractor). It is a complete, migrated, drop-in DB.
+
+To restore (skip re-ingestion): copy the snapshot over the target `DB_PATH`, e.g.
+`cp data/visa-rules-seed-<date>.sqlite "$DB_PATH"`. Because `visa_ingest_pages` is
+included, the next scheduled/CLI refresh will incrementally skip unchanged pages and
+only re-normalize what actually changed on Wikipedia. To produce a fresh snapshot
+after a run: `sqlite3`-style `VACUUM INTO '<dest>.sqlite'` against the live DB (clean
+single-file, WAL-safe).
+
 ## Future work (intentionally NOT in TBA-39)
 
 These are out of scope today and left for a later iteration. If you pick one up, write a spec
