@@ -454,7 +454,7 @@ const notModifiedRes = (): Response =>
 const normRow = (): NormalizedRow => ({
   passportCountry: 'DE', destinationCountry: 'DE', requirement: 'visa_free',
   maxStayDays: 90, passportValidityMonths: null, returnTicketRequired: false,
-  onwardTravelRequired: false, notes: null, sourceUrl: 'u',
+  onwardTravelRequired: false, notes: null, sourceUrl: 'https://en.wikipedia.org/wiki/Visa_requirements_for_German_citizens',
 });
 const toolUse = (input: unknown) =>
   ({ id: 'm', type: 'message', role: 'assistant', model: 'x', stop_reason: 'tool_use', stop_sequence: null, usage: {}, content: [{ type: 'tool_use', id: 't', name: 'visa_rule', input }] }) as never;
