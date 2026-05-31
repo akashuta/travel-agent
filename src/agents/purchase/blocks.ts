@@ -2,10 +2,13 @@ import type {
   Booking as StateBooking,
   FlightOption,
   ReceiptData,
+  VisaCheckResult,
 } from '../../graph/state.js';
 import { buildCoordinatorActions } from '../../integrations/slack-blocks.js';
 import { sanitizeText } from '../../utils/sanitize.js';
-import { baggageLabel, timeLabel } from '../presentation/flight-detail.js';
+import { airportLabel } from '../../services/airport-label.js';
+import { visaLabel } from '../../services/visa-label.js';
+import { baggageLabel, timesOnly } from '../presentation/flight-detail.js';
 
 type SlackBlock = Readonly<Record<string, unknown>>;
 
@@ -17,26 +20,36 @@ const section = (text: string): SlackBlock => ({
 const priceLabel = (usd: number): string => `$${Math.round(usd)}`;
 
 const sheetsLine = (b: StateBooking): string =>
-  `<sheets://bookings/${b.bookingId}|Open booking row>`;
+  `🔗 <sheets://bookings/${b.bookingId}|Open booking row>`;
 
-const timeLine = (fresh: FlightOption): string => {
-  const label = timeLabel(fresh.departAt, fresh.arriveAt, fresh.departIata, fresh.arriveIata);
-  return label ? `\n• Times: ${sanitizeText(label)}` : '';
+const routeLine = (fresh: FlightOption): string => {
+  const from = fresh.departIata ? airportLabel(fresh.departIata) : sanitizeText(fresh.summary);
+  const to = fresh.arriveIata ? airportLabel(fresh.arriveIata) : '';
+  return to ? `✈ ${from} → ${to}` : `✈ ${from}`;
 };
+
+const carrierLine = (fresh: FlightOption): string => {
+  const times = timesOnly(fresh.departAt, fresh.arriveAt);
+  const stops = fresh.segments <= 1 ? 'non-stop' : `${fresh.segments - 1} stop(s)`;
+  const duration = `${Math.floor(fresh.durationMinutes / 60)}h${(fresh.durationMinutes % 60).toString().padStart(2, '0')}m`;
+  const lead = times ? `${times} · ` : '';
+  return `🛫 *${sanitizeText(fresh.carrier)}* · ${lead}${duration} · ${stops}`;
+};
+
+const datesLine = (b: StateBooking): string =>
+  `📅 ${b.dates.from}${b.dates.return ? ` / return ${b.dates.return}` : ''}`;
 
 export const buildCoordinatorPurchaseBlocks = (
   b: StateBooking,
   fresh: FlightOption,
+  personLabel: string,
+  visaStatus: VisaCheckResult | null,
 ): readonly SlackBlock[] => [
+  section(`*Purchase required* — booking \`${b.bookingId}\``),
   section(
-    `*Purchase required* — booking \`${b.bookingId}\` (employee \`${b.employeeId}\`)`,
+    `👤 ${personLabel}\n${routeLine(fresh)}\n${carrierLine(fresh)}\n${datesLine(b)}\n💵 ${priceLabel(fresh.priceUsd)} · 🧳 ${baggageLabel(fresh.carryOnIncluded, fresh.checkedBagsIncluded)}\n🛂 Visa: ${visaLabel(visaStatus)}\n${sheetsLine(b)}`,
   ),
-  section(
-    `• Route: ${sanitizeText(fresh.summary)}\n• Carrier: *${sanitizeText(fresh.carrier)}*${timeLine(fresh)}\n• Price: *${priceLabel(fresh.priceUsd)}*\n• Baggage: ${baggageLabel(fresh.carryOnIncluded, fresh.checkedBagsIncluded)}\n• Dates: ${b.dates.from}${b.dates.return ? ` / return ${b.dates.return}` : ''}\n• ${sheetsLine(b)}`,
-  ),
-  section(
-    'Please enter card + passport off-system to complete the purchase. No card/passport fields are stored in our system.',
-  ),
+  section('Please enter card + passport off-system to complete the purchase.'),
   buildCoordinatorActions('purchase', b.bookingId),
 ];
 

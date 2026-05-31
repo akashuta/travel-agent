@@ -4,12 +4,16 @@ import { buildCoordinatorVisaBlocks } from '../../src/agents/compliance/coordina
 import { buildCoordinatorPurchaseBlocks, buildReceiptParsedBlocks } from '../../src/agents/purchase/blocks.js';
 import type { Booking } from '../../src/graph/state.js';
 import type { VisaCheckOutcome } from '../../src/integrations/sherpa.js';
-import type { FlightOption, ReceiptData } from '../../src/graph/state.js';
+import type { FlightOption, ReceiptData, VisaCheckResult } from '../../src/graph/state.js';
 
 const b = {
   bookingId: 'bk_1', employeeId: 'U1', destination: 'Lisbon', passportCountry: 'UA',
   baggageOutbound: 'carry-on', baggageReturn: 'none', dates: { from: '2026-07-01' },
 } as unknown as Booking;
+
+const LABEL = '*Ada Lovelace* — Staff Engineer';
+const visa = (status: VisaCheckResult['status']): VisaCheckResult =>
+  ({ required: status !== 'no_visa', source: 'sqlite', notes: null, status }) as VisaCheckResult;
 
 const actionIdsIn = (blocks: readonly Record<string, unknown>[]): string[] =>
   blocks
@@ -32,7 +36,7 @@ describe('coordinator cards carry decision buttons', () => {
 
   it('purchase card has mark-purchased', () => {
     const fresh = { id: 'o1', carrier: 'LOT', priceUsd: 500, durationMinutes: 200, segments: 1, summary: 'KBP-LIS' } as unknown as FlightOption;
-    expect(actionIdsIn(buildCoordinatorPurchaseBlocks(b, fresh))).toEqual([SLACK_ACTIONS.markPurchased]);
+    expect(actionIdsIn(buildCoordinatorPurchaseBlocks(b, fresh, LABEL, visa('full_visa')))).toEqual([SLACK_ACTIONS.markPurchased]);
   });
 
   it('purchase card shows flight times + real baggage', () => {
@@ -42,10 +46,36 @@ describe('coordinator cards carry decision buttons', () => {
       departIata: 'KBP', arriveIata: 'LIS',
       carryOnIncluded: true, checkedBagsIncluded: true,
     } as unknown as FlightOption;
-    const text = sectionText(buildCoordinatorPurchaseBlocks(b, fresh));
+    const text = sectionText(buildCoordinatorPurchaseBlocks(b, fresh, LABEL, visa('no_visa')));
     expect(text).toContain('08:15');
     expect(text).toContain('11:35');
     expect(text).toContain('Checked bag');
+  });
+
+  it('purchase card shows the person label, city/country route, and visa label', () => {
+    const fresh = {
+      id: 'o1', carrier: 'LOT', priceUsd: 500, durationMinutes: 200, segments: 1, summary: 'KBP-LIS',
+      departAt: '2026-07-01T08:15:00Z', arriveAt: '2026-07-01T11:35:00Z',
+      departIata: 'KBP', arriveIata: 'LIS', carryOnIncluded: true, checkedBagsIncluded: true,
+    } as unknown as FlightOption;
+    const text = sectionText(buildCoordinatorPurchaseBlocks(b, fresh, LABEL, visa('e_visa')));
+    expect(text).toContain('*Ada Lovelace* — Staff Engineer');
+    expect(text).not.toContain('(employee `U1`)');
+    expect(text).toContain('Kyiv, Ukraine (KBP)');
+    expect(text).toContain('Lisbon, Portugal (LIS)');
+    expect(text).toContain('Visa: e-Visa');
+  });
+
+  it('purchase card maps a null visaStatus to "unverified"', () => {
+    const fresh = { id: 'o1', carrier: 'LOT', priceUsd: 500, durationMinutes: 200, segments: 1, summary: 'KBP-LIS', departIata: 'KBP', arriveIata: 'LIS' } as unknown as FlightOption;
+    expect(sectionText(buildCoordinatorPurchaseBlocks(b, fresh, LABEL, null))).toContain('Visa: unverified');
+  });
+
+  it('purchase card drops the "no card/passport fields are stored" sentence', () => {
+    const fresh = { id: 'o1', carrier: 'LOT', priceUsd: 500, durationMinutes: 200, segments: 1, summary: 'KBP-LIS' } as unknown as FlightOption;
+    const text = sectionText(buildCoordinatorPurchaseBlocks(b, fresh, LABEL, visa('full_visa')));
+    expect(text).not.toContain('No card/passport fields are stored');
+    expect(text).toContain('Please enter card + passport off-system to complete the purchase.');
   });
 
   it('receipt-parsed card has mark-reimbursed', () => {
@@ -75,7 +105,7 @@ describe('coordinator cards sanitize untrusted external content', () => {
       id: 'o1', carrier: '<i>LOT</i>', priceUsd: 500, durationMinutes: 200, segments: 1,
       summary: '<script>x</script>KBP-LIS',
     } as unknown as FlightOption;
-    const text = sectionText(buildCoordinatorPurchaseBlocks(b, fresh));
+    const text = sectionText(buildCoordinatorPurchaseBlocks(b, fresh, LABEL, visa('full_visa')));
     expect(text).not.toContain('<script>');
     expect(text).not.toContain('<i>');
     expect(text).toContain('KBP-LIS');

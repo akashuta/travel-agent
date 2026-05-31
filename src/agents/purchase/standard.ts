@@ -17,6 +17,7 @@ import {
   buildEmployeePurchasedBlocks,
   buildOptionGoneBlocks,
 } from './blocks.js';
+import { personLabel } from '../../integrations/person-label.js';
 import {
   buildPurchasedEmailDetails,
   sendConfirmationEmailSafe,
@@ -103,11 +104,14 @@ const handlePriceChanged = async (
 
 const handleStable = async (
   deps: PurchaseDeps,
+  state: BookingState,
   b: StateBooking,
   fresh: FlightOption,
 ): Promise<Partial<BookingState>> => {
+  const profile = await deps.slack.getUserProfile(b.employeeId).catch(() => null);
+  const label = personLabel(b.employeeId, profile);
   await deps.slack.sendCoordinatorDm(
-    buildCoordinatorPurchaseBlocks(b, fresh),
+    buildCoordinatorPurchaseBlocks(b, fresh, label, state.visaStatus),
     `Booking ${b.bookingId}: ready for coordinator purchase`,
   );
   return {
@@ -146,7 +150,7 @@ export const buildNotifyCoordinator =
     if (result.priceChanged === true) {
       return handlePriceChanged(deps, state, b, result.freshOption, result);
     }
-    return handleStable(deps, b, result.freshOption);
+    return handleStable(deps, state, b, result.freshOption);
   };
 
 export const buildDetectPurchased =
