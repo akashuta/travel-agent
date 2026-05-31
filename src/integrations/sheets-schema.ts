@@ -81,10 +81,20 @@ export const AGENT_WRITABLE_COLUMNS: ReadonlySet<BookingColumn> = new Set<Bookin
   'escalationReason',
   'bookingLink',
   'confirmedFlightDetails',
+  'baggageOutbound',
+  'baggageReturn',
 ]);
 
 export type AgentWritableFields = Partial<
-  Pick<BookingRow, 'status' | 'escalationReason' | 'bookingLink' | 'confirmedFlightDetails'>
+  Pick<
+    BookingRow,
+    | 'status'
+    | 'escalationReason'
+    | 'bookingLink'
+    | 'confirmedFlightDetails'
+    | 'baggageOutbound'
+    | 'baggageReturn'
+  >
 >;
 
 export type TripConfig = Readonly<{
