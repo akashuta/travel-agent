@@ -53,6 +53,28 @@ describe('buildSheetSync', () => {
     );
   });
 
+  it('writes confirmedFlightDetails from the selected option', async () => {
+    const { db } = freshTempDb();
+    const booking = insertBooking(db, sampleBooking({ ppApproved: 'yes' }));
+    updateBookingFields(db, booking.bookingId, {
+      selectedOption: {
+        id: 'o1', carrier: 'Iberia', priceUsd: 84, durationMinutes: 160, segments: 1,
+        summary: 'Iberia LHR→LIS', departAt: '2026-08-15T14:42:00Z', arriveAt: '2026-08-15T17:22:00Z',
+        departIata: 'LHR', arriveIata: 'LIS', carryOnIncluded: false, checkedBagsIncluded: false,
+      },
+    });
+    const sheets = createSheetsFake();
+    sheets.findRowByEmployeeId.mockResolvedValueOnce({ rowNumber: 11, trigger: '' });
+    const sync = buildSheetSync({ db, sheets, logger });
+
+    await sync(booking.bookingId);
+
+    const fields = sheets.updateRow.mock.calls[0]?.[1] as { confirmedFlightDetails?: string };
+    expect(fields.confirmedFlightDetails).toContain('Iberia');
+    expect(fields.confirmedFlightDetails).toContain('LHR→LIS');
+    expect(fields.confirmedFlightDetails).toContain('$84');
+  });
+
   it('is a safe no-op when the booking has no sheet row', async () => {
     const { db } = freshTempDb();
     const booking = insertBooking(db, sampleBooking({ ppApproved: 'yes' }));
