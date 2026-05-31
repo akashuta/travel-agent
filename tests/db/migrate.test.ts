@@ -25,6 +25,7 @@ describe('runMigrations', () => {
       '0002_llm_parse_attempts',
       '0003_flight_search',
       '0004_visa_rules',
+      '0005_visa_ingest_pages',
     ]);
     expect(result.alreadyApplied).toEqual([]);
     const row = db
@@ -47,6 +48,7 @@ describe('runMigrations', () => {
     expect(names).toContain('country_meta');
     expect(names).toContain('visa_rules');
     expect(names).toContain('transit_rules');
+    expect(names).toContain('visa_ingest_pages');
     const indexes = db
       .prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND sql IS NOT NULL")
       .all() as readonly { name: string }[];
@@ -69,6 +71,7 @@ describe('runMigrations', () => {
       '0002_llm_parse_attempts',
       '0003_flight_search',
       '0004_visa_rules',
+      '0005_visa_ingest_pages',
     ]);
   });
 
