@@ -545,6 +545,29 @@ describe('presentation direct-intent (button clicks, no LLM)', () => {
     expect(h.jobs.cancelByPrefix).toHaveBeenCalledWith('present:bk_1');
     expect(result.currentAgent).toBe('purchase.requestReceipt');
   });
+
+  it('applyOption ignores a stale click after status left Awaiting employee', async () => {
+    const booking = buildBooking({ status: 'Awaiting purchase' });
+    const h = buildHarness();
+    const agent = buildPresentationAgent(h.deps);
+
+    const result = await agent.applyOption(buildState(booking), 0);
+
+    expect(h.transition).not.toHaveBeenCalled();
+    expect(h.refresh).not.toHaveBeenCalled();
+    expect(result).toEqual({});
+  });
+
+  it('applySelfBook ignores a stale click after status left Awaiting employee', async () => {
+    const booking = buildBooking({ status: 'Awaiting purchase' });
+    const h = buildHarness();
+    const agent = buildPresentationAgent(h.deps);
+
+    const result = await agent.applySelfBook(buildState(booking));
+
+    expect(h.transition).not.toHaveBeenCalled();
+    expect(result).toEqual({});
+  });
 });
 
 describe('presentation.handleReply parse failures + idempotency', () => {

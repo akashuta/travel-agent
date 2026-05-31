@@ -16,10 +16,20 @@ const reconstructOptions = (
   );
 };
 
+const driftGuarded = (deps: PresentationDeps, b: { bookingId: string; status: string }, action: string): boolean => {
+  if (b.status === 'Awaiting employee') return false;
+  deps.logger.info(
+    { event: 'presentation.apply.drift_guard', bookingId: b.bookingId, status: b.status, action },
+    'stale presentation click ignored — booking no longer awaiting employee',
+  );
+  return true;
+};
+
 export const buildApplyOption =
   (deps: PresentationDeps) =>
   async (state: BookingState, optionIndex: number): Promise<Partial<BookingState>> => {
     const b = requireBooking(state);
+    if (driftGuarded(deps, b, 'pick_option')) return {};
     const options =
       state.flightOptions.length > 0
         ? state.flightOptions
@@ -37,5 +47,8 @@ export const buildApplyOption =
 
 export const buildApplySelfBook =
   (deps: PresentationDeps) =>
-  (state: BookingState): Promise<Partial<BookingState>> =>
-    handleSelfBook(deps, requireBooking(state));
+  async (state: BookingState): Promise<Partial<BookingState>> => {
+    const b = requireBooking(state);
+    if (driftGuarded(deps, b, 'self_book')) return {};
+    return handleSelfBook(deps, b);
+  };
