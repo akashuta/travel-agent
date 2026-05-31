@@ -3,6 +3,8 @@ import { buildHarness } from '../_doubles.js';
 import {
   visaRefreshRunDeps,
   shouldAlert,
+  alertBlocks,
+  failureBlocks,
   makeVisaRefreshHandler,
 } from '../../../src/jobs/handlers/visa-refresh.js';
 import type { RefreshReport } from '../../../src/cli/visa-refresh/format.js';
@@ -49,5 +51,15 @@ describe('visa-refresh handler', () => {
     const harness = buildHarness(null);
     const deps = { ...harness.deps, env: { ...harness.deps.env, ANTHROPIC_API_KEY: 'sk-test' } };
     expect(typeof makeVisaRefreshHandler(deps)).toBe('function');
+  });
+
+  it('alertBlocks and failureBlocks render a single section block', () => {
+    const a = alertBlocks(report({ failedPassports: ['AR'], zeroRowPassports: ['NG'], rowsQuarantined: 3 }));
+    expect(a).toHaveLength(1);
+    expect(JSON.stringify(a)).toContain('AR');
+    const f = failureBlocks('run-x');
+    expect(f).toHaveLength(1);
+    expect(JSON.stringify(f)).toContain('FAILED');
+    expect(JSON.stringify(f)).toContain('run-x');
   });
 });

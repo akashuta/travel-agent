@@ -59,6 +59,16 @@ export const alertBlocks = (report: RefreshReport): readonly Readonly<Record<str
   return [{ type: 'section', text: { type: 'mrkdwn', text } }];
 };
 
+export const failureBlocks = (runId: string): readonly Readonly<Record<string, unknown>>[] => [
+  {
+    type: 'section',
+    text: {
+      type: 'mrkdwn',
+      text: `:rotating_light: *visa:refresh run FAILED* — runId=\`${runId}\` (see logs). The visa table was not refreshed.`,
+    },
+  },
+];
+
 export const makeVisaRefreshHandler = (deps: HandlerDeps): Processor<JobData> => {
   const llmClient = new Anthropic({ apiKey: deps.env.ANTHROPIC_API_KEY });
   return async (_job: Job<JobData>): Promise<void> => {
@@ -76,10 +86,16 @@ export const makeVisaRefreshHandler = (deps: HandlerDeps): Processor<JobData> =>
     const groups = expandGroupRules({ db: deps.db, loadGroups: () => loadVisaGroups(), now: () => new Date() });
     deps.logger.info({ event: 'visa_refresh.group_expand', ...groups }, 'visa-refresh group expansion');
     const channel = deps.env.VISA_REFRESH_NOTIFY_CHANNEL;
-    if (report && deps.slackPost && channel && shouldAlert(report)) {
-      await deps
-        .slackPost(channel, alertBlocks(report), `visa:refresh warning runId=${report.runId}`)
-        .catch(() => undefined);
+    if (deps.slackPost && channel) {
+      if (report === null) {
+        await deps
+          .slackPost(channel, failureBlocks(runId), `visa:refresh FAILED runId=${runId}`)
+          .catch(() => undefined);
+      } else if (shouldAlert(report)) {
+        await deps
+          .slackPost(channel, alertBlocks(report), `visa:refresh warning runId=${report.runId}`)
+          .catch(() => undefined);
+      }
     }
   };
 };
