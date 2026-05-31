@@ -9,6 +9,7 @@ import type {
   ParseAttemptRow,
 } from '../../db/parse-attempts.js';
 import { buildConfirmationBlocks } from '../../integrations/slack-blocks.js';
+import { fetchPersonLabel } from '../../integrations/person-label.js';
 import { QUEUE } from '../../jobs/queue-names.js';
 import { buildHandleReply, type ConfirmationReply } from './handle-reply.js';
 import { buildApplyConfirm, buildApplyDecline } from './apply.js';
@@ -110,12 +111,13 @@ const reminderBlocks = (b: StateBooking): readonly Readonly<Record<string, unkno
 
 const coordinatorTimeoutBlocks = (
   b: StateBooking,
+  label: string,
 ): readonly Readonly<Record<string, unknown>>[] => [
   {
     type: 'section',
     text: {
       type: 'mrkdwn',
-      text: `*Confirmation timeout* — booking \`${b.bookingId}\` (employee \`${b.employeeId}\`) did not respond within 48h. Escalated for manual handling.`,
+      text: `*Confirmation timeout* — booking \`${b.bookingId}\` (${label}) did not respond within 48h. Escalated for manual handling.`,
     },
   },
 ];
@@ -170,8 +172,9 @@ const buildEscalateOnTimeout =
       'Escalated',
       '48h timeout — no employee reply',
     );
+    const label = await fetchPersonLabel(deps.slack, b.employeeId);
     await deps.slack.sendCoordinatorDm(
-      coordinatorTimeoutBlocks(b),
+      coordinatorTimeoutBlocks(b, label),
       `Confirmation timeout for booking ${b.bookingId}`,
     );
     return { currentAgent: NODE.escalated };

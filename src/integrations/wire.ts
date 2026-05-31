@@ -59,9 +59,9 @@ export const buildSlackPort = (deps: SlackWireDeps): SlackPort => {
           displayName: user?.profile?.display_name ?? null,
           title: user?.profile?.title ?? null,
         };
-      } catch (err) {
+      } catch (err: unknown) {
         deps.logger.warn(
-          { event: 'slack.getUserProfile.failed', slackId, err },
+          { event: 'slack.getUserProfile.failed', slackId, err: err instanceof Error ? err.message : String(err) },
           'users.info failed — returning empty profile',
         );
         return { realName: null, displayName: null, title: null };

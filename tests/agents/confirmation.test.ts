@@ -274,6 +274,7 @@ describe('confirmation.handleReply', () => {
       quotedReply: 'Different dates plz, and +1',
     });
     const agent = buildConfirmationAgent(h.deps);
+    h.slack.getUserProfile.mockResolvedValueOnce({ realName: 'Jane Doe', displayName: null, title: 'Engineer' });
 
     const result = await agent.handleReply(buildState(booking), {
       text: 'Different dates plz, and +1',
@@ -290,6 +291,7 @@ describe('confirmation.handleReply', () => {
     const blocksJson = JSON.stringify(h.slack.sendCoordinatorDm.mock.calls[0][0]);
     expect(blocksJson).toContain('Different dates plz, and +1');
     expect(blocksJson).toContain('dates, plus1');
+    expect(blocksJson).toContain('Jane Doe');
     expect(result.currentAgent).toBe('escalation.toCoordinator');
   });
 

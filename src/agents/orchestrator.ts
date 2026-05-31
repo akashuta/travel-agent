@@ -10,6 +10,7 @@ import {
   MANUAL_HANDLING_STATUSES,
 } from '../services/state-machine.js';
 import { ORCHESTRATOR_ROUTING } from '../graph/routing.js';
+import { fetchPersonLabel } from '../integrations/person-label.js';
 
 export { BookingMissingError };
 
@@ -72,12 +73,15 @@ const load = (deps: OrchestratorDeps, id: string, attemptedTo: BookingStatus): B
   return row;
 };
 
-const plus1Blocks = (b: Booking): ReadonlyArray<Readonly<Record<string, unknown>>> => [
+const plus1Blocks = (
+  b: Booking,
+  label: string,
+): ReadonlyArray<Readonly<Record<string, unknown>>> => [
   {
     type: 'section',
     text: {
       type: 'mrkdwn',
-      text: `*+1 manual handling* — booking \`${b.bookingId}\` (employee \`${b.employeeId}\`) is travelling with +1. Please handle off-system.`,
+      text: `*+1 manual handling* — booking \`${b.bookingId}\` (${label}) is travelling with +1. Please handle off-system.`,
     },
   },
 ];
@@ -131,8 +135,9 @@ const handlePlus1 = async (
     'plus1 flag set',
     'plus1Handler.manualHandoff',
   );
+  const label = await fetchPersonLabel(deps.slack, b.employeeId);
   await deps.slack.sendCoordinatorDm(
-    plus1Blocks(b),
+    plus1Blocks(b, label),
     `Booking ${b.bookingId}: +1 manual handling required`,
   );
   return result;

@@ -4,6 +4,7 @@ import type { Booking as StateBooking } from '../../graph/state.js';
 import type { ConfirmationIntent } from '../../integrations/ports.js';
 import { LlmParseError } from '../../integrations/llm/intents.js';
 import type { ConfirmationDeps } from './index.js';
+import { fetchPersonLabel } from '../../integrations/person-label.js';
 import { NODE } from './node-names.js';
 
 export type ConfirmationReply = Readonly<{
@@ -24,19 +25,21 @@ const requireBooking = (state: BookingState): StateBooking => {
 
 const declineBlocks = (
   b: StateBooking,
+  label: string,
   quotedReply: string,
 ): readonly Readonly<Record<string, unknown>>[] => [
   {
     type: 'section',
     text: {
       type: 'mrkdwn',
-      text: `*Employee declined* — booking \`${b.bookingId}\` (employee \`${b.employeeId}\`).\n> ${quotedReply}`,
+      text: `*Employee declined* — booking \`${b.bookingId}\` (${label}).\n> ${quotedReply}`,
     },
   },
 ];
 
 const modifyBlocks = (
   b: StateBooking,
+  label: string,
   fields: readonly string[],
   quotedReply: string,
 ): readonly Readonly<Record<string, unknown>>[] => [
@@ -44,19 +47,20 @@ const modifyBlocks = (
     type: 'section',
     text: {
       type: 'mrkdwn',
-      text: `*Employee requested changes* — booking \`${b.bookingId}\` (employee \`${b.employeeId}\`).\n*Fields:* ${fields.join(', ')}\n*Original params:* ${b.departureCity} → ${b.destination} (${b.dates.from})\n> ${quotedReply}`,
+      text: `*Employee requested changes* — booking \`${b.bookingId}\` (${label}).\n*Fields:* ${fields.join(', ')}\n*Original params:* ${b.departureCity} → ${b.destination} (${b.dates.from})\n> ${quotedReply}`,
     },
   },
 ];
 
 const parseFailureBlocks = (
   b: StateBooking,
+  label: string,
 ): readonly Readonly<Record<string, unknown>>[] => [
   {
     type: 'section',
     text: {
       type: 'mrkdwn',
-      text: `*Confirmation reply unparseable* — booking \`${b.bookingId}\` (employee \`${b.employeeId}\`). Two parse attempts failed; escalated for manual review.`,
+      text: `*Confirmation reply unparseable* — booking \`${b.bookingId}\` (${label}). Two parse attempts failed; escalated for manual review.`,
     },
   },
 ];
@@ -103,8 +107,9 @@ export const handleDecline = async (
     quotedReply,
   );
   await deps.jobs.cancelByPrefix(b.bookingId);
+  const label = await fetchPersonLabel(deps.slack, b.employeeId);
   await deps.slack.sendCoordinatorDm(
-    declineBlocks(b, quotedReply),
+    declineBlocks(b, label, quotedReply),
     `Booking ${b.bookingId}: employee declined`,
   );
   return { currentAgent: NODE.declined };
@@ -122,8 +127,9 @@ const handleModify = async (
     'Escalated',
     `employee requested change: ${fields.join(', ')}`,
   );
+  const label = await fetchPersonLabel(deps.slack, b.employeeId);
   await deps.slack.sendCoordinatorDm(
-    modifyBlocks(b, fields, quotedReply),
+    modifyBlocks(b, label, fields, quotedReply),
     `Booking ${b.bookingId}: employee requested changes`,
   );
   return { currentAgent: NODE.escalated };
@@ -149,8 +155,9 @@ const escalateUnparseable = async (
     'Escalated',
     'reply could not be parsed',
   );
+  const label = await fetchPersonLabel(deps.slack, b.employeeId);
   await deps.slack.sendCoordinatorDm(
-    parseFailureBlocks(b),
+    parseFailureBlocks(b, label),
     `Booking ${b.bookingId}: confirmation reply unparseable`,
   );
   return { currentAgent: NODE.escalated };
