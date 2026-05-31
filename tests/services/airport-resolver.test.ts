@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolve } from '../../src/services/airport-resolver.js';
+import { resolve, resolveCountry } from '../../src/services/airport-resolver.js';
 
 describe('airport-resolver: exact matches', () => {
   it('resolves Moscow to three IATAs with SVO default', () => {
@@ -144,5 +144,29 @@ describe('airport-resolver: result shape invariants', () => {
     expect(result.confidence).toBe('exact');
     expect(result.iata.length).toBe(count);
     expect(result.isMultiAirport).toBe(multi);
+  });
+});
+
+describe('airport-resolver: resolveCountry', () => {
+  it('resolves a city to its ISO-3166 country code', () => {
+    expect(resolveCountry('Lisbon')).toBe('PT');
+    expect(resolveCountry('London')).toBe('GB');
+  });
+
+  it('resolves an English country name to its code', () => {
+    expect(resolveCountry('Portugal')).toBe('PT');
+  });
+
+  it('passes through a known 2-letter country code', () => {
+    expect(resolveCountry('PT')).toBe('PT');
+  });
+
+  it('resolves a Cyrillic city alias to its country', () => {
+    expect(resolveCountry('Лиссабон')).toBe('PT');
+  });
+
+  it('returns null for an unknown destination', () => {
+    expect(resolveCountry('Atlantis')).toBeNull();
+    expect(resolveCountry('')).toBeNull();
   });
 });

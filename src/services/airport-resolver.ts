@@ -157,3 +157,28 @@ export const resolve = (rawInput: string): AirportResult => {
   }
   return UNRESOLVED;
 };
+
+const matchEntry = (rawInput: string): AirportCatalogueEntry | null => {
+  const normalized = normalize(rawInput);
+  const exact = exactMatch(normalized);
+  if (exact) return exact;
+  if (HAS_CYRILLIC.test(rawInput)) {
+    const viaTranslit = exactMatch(normalize(transliterate(rawInput)));
+    if (viaTranslit) return viaTranslit;
+  }
+  return fuzzyMatch(normalized);
+};
+
+export const resolveCountry = (rawInput: string): string | null => {
+  const trimmed = (rawInput ?? '').trim();
+  if (trimmed.length === 0) return null;
+  const entry = matchEntry(trimmed);
+  if (entry) return entry.country;
+  const code = trimmed.toUpperCase();
+  if (code.length === 2 && AIRPORT_CATALOGUE.some((e) => e.country === code)) return code;
+  const normalized = normalize(trimmed);
+  const named = Object.entries(COUNTRY_NAMES).find(([, names]) =>
+    names.some((n) => normalize(n) === normalized),
+  );
+  return named ? named[0] : null;
+};

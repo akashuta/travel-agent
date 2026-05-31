@@ -5,6 +5,7 @@ import type {
 } from '../../graph/state.js';
 import type { VisaCheckOutcome } from '../../integrations/sherpa.js';
 import { PRICE_THRESHOLD_USD } from '../../config/constants.js';
+import { resolveCountry } from '../../services/airport-resolver.js';
 import { buildCoordinatorActions } from '../../integrations/slack-blocks.js';
 import { QUEUE } from '../../jobs/queue-names.js';
 import { NODE, requireBooking, type ComplianceDeps } from './index.js';
@@ -80,7 +81,8 @@ export const runVisaStep = async (
   deps: ComplianceDeps,
   b: StateBooking,
 ): Promise<Partial<BookingState>> => {
-  const outcome = await deps.sherpa.checkVisa(b.passportCountry, b.destination, []);
+  const destinationCountry = resolveCountry(b.destination) ?? b.destination;
+  const outcome = await deps.sherpa.checkVisa(b.passportCountry, destinationCountry, []);
   const visaStatus: VisaCheckResult = toVisaCheckResult(outcome);
   if (outcome.confidence === 'unknown') {
     await deps.stateMachine.transition(
@@ -88,6 +90,10 @@ export const runVisaStep = async (
       b.status,
       'Escalated',
       'visa requirement could not be verified — verify manually',
+    );
+    await deps.slack.sendCoordinatorDm(
+      escalationDetailsBlocks(b, 'Visa requirement could not be verified — manual check needed'),
+      `Visa unverified for booking ${b.bookingId}`,
     );
     return { visaStatus, currentAgent: NODE.escalated };
   }

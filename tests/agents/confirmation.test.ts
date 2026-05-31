@@ -434,6 +434,30 @@ describe('confirmation direct-intent (button clicks, no LLM)', () => {
     expect(result).toEqual({ currentAgent: 'search.search' });
   });
 
+  it('applyConfirm is a no-op when status drifted past Awaiting confirmation (e.g. Escalated)', async () => {
+    const booking = buildBooking({ status: 'Escalated' });
+    const h = buildHarness();
+    const agent = buildConfirmationAgent(h.deps);
+
+    const result = await agent.applyConfirm(buildState(booking));
+
+    expect(h.transition).not.toHaveBeenCalled();
+    expect(h.jobs.cancelByPrefix).not.toHaveBeenCalled();
+    expect(result).toEqual({});
+  });
+
+  it('applyDecline is a no-op when status drifted past Awaiting confirmation (e.g. Searching)', async () => {
+    const booking = buildBooking({ status: 'Searching' });
+    const h = buildHarness();
+    const agent = buildConfirmationAgent(h.deps);
+
+    const result = await agent.applyDecline(buildState(booking));
+
+    expect(h.transition).not.toHaveBeenCalled();
+    expect(h.slack.sendCoordinatorDm).not.toHaveBeenCalled();
+    expect(result).toEqual({});
+  });
+
   it('applyDecline → transition Declined by employee, cancel all booking jobs, coordinator DM, no LLM', async () => {
     const booking = buildBooking();
     const h = buildHarness();

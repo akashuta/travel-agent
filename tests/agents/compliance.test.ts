@@ -259,7 +259,7 @@ describe('compliance.check — visa branches', () => {
 
     const result = await agent.check(buildState(booking));
 
-    expect(h.sherpa.checkVisa).toHaveBeenCalledWith('UA', 'Lisbon', []);
+    expect(h.sherpa.checkVisa).toHaveBeenCalledWith('UA', 'PT', []);
     expect(h.transition).toHaveBeenCalledWith(
       'b123',
       'Searching',
@@ -427,6 +427,8 @@ describe('compliance.check — visa branches', () => {
     expect(result.visaStatus?.source).toBe('unknown');
     expect(result.currentAgent).toBe('escalation.toCoordinator');
     expect(h.slack.sendEmployeeDm).not.toHaveBeenCalled();
+    expect(h.slack.sendCoordinatorDm).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(h.slack.sendCoordinatorDm.mock.calls[0][0])).toContain('b123');
   });
 });
 

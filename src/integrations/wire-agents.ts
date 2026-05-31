@@ -6,7 +6,7 @@ import type { BookingStatus } from '../services/state-machine.js';
 import type { BuildAgentsDeps } from '../agents/index.js';
 import type { SearchResolver } from '../agents/search/shared.js';
 import { buildSearchAgent } from '../agents/search/index.js';
-import { getBookingById } from '../db/queries.js';
+import { getBookingById, updateBookingFields } from '../db/queries.js';
 import {
   insertSearch,
   insertSummaries,
@@ -100,7 +100,7 @@ export const assembleAgentDeps = (input: AssembleInput): BuildAgentsDeps => {
     },
     presentation: {
       db,
-      queries: { getBookingById, ...parseAttemptQueries, ...searchReadQueries },
+      queries: { getBookingById, updateBookingFields, ...parseAttemptQueries, ...searchReadQueries },
       slack: ports.slack,
       jobs: ports.jobs,
       llm: { parseOptionChoice: ports.llm.parseOptionChoice },

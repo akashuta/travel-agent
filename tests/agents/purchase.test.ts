@@ -305,7 +305,7 @@ describe('purchase.notifyCoordinator', () => {
     expect(result.currentAgent).toBe('escalation.toCoordinator');
   });
 
-  it('no selectedOption → logs error, returns {} (no transition, no DM)', async () => {
+  it('no selectedOption and none in DB → routes to terminal (breaks the loop), no DM', async () => {
     const h = buildHarness();
     const agent = buildPurchaseAgent(h.deps);
     const state = buildState(buildBooking(), { selectedOption: null });
@@ -314,7 +314,26 @@ describe('purchase.notifyCoordinator', () => {
 
     expect(h.refresh).not.toHaveBeenCalled();
     expect(h.transition).not.toHaveBeenCalled();
-    expect(result).toEqual({});
+    expect(h.slack.sendCoordinatorDm).not.toHaveBeenCalled();
+    expect(result).toEqual({ currentAgent: 'terminal' });
+  });
+
+  it('null state.selectedOption but DB booking has it → recovers from DB, refresh + coordinator DM', async () => {
+    const fresh = buildOption({ priceUsd: 500 });
+    const h = buildHarness({ refreshResult: { freshOption: fresh, priceChanged: false } });
+    const persisted = buildBooking();
+    const deps = {
+      ...h.deps,
+      queries: { ...h.deps.queries, getBookingById: () => persisted },
+    };
+    const agent = buildPurchaseAgent(deps);
+    const state = buildState(buildBooking(), { selectedOption: null });
+
+    const result = await agent.notifyCoordinator(state);
+
+    expect(h.refresh).toHaveBeenCalledTimes(1);
+    expect(h.slack.sendCoordinatorDm).toHaveBeenCalledTimes(1);
+    expect(result.currentAgent).toBe('terminal');
   });
 });
 

@@ -11,12 +11,30 @@ const requireBooking = (state: BookingState): StateBooking => {
   return state.booking;
 };
 
+const isDrifted = (deps: ConfirmationDeps, b: StateBooking): boolean => {
+  if (b.status === 'Awaiting confirmation') return false;
+  deps.logger.info(
+    { event: 'confirmation.apply.drift', bookingId: b.bookingId, status: b.status },
+    'button ignored: status already advanced',
+  );
+  return true;
+};
+
 export const buildApplyConfirm =
   (deps: ConfirmationDeps) =>
-  (state: BookingState): Promise<Partial<BookingState>> =>
-    handleConfirm(deps, requireBooking(state));
+  async (state: BookingState): Promise<Partial<BookingState>> => {
+    const b = requireBooking(state);
+    if (isDrifted(deps, b)) return {};
+    return handleConfirm(deps, b);
+  };
 
 export const buildApplyDecline =
   (deps: ConfirmationDeps) =>
-  (state: BookingState, quotedReply: string = DECLINE_QUOTED): Promise<Partial<BookingState>> =>
-    handleDecline(deps, requireBooking(state), quotedReply);
+  async (
+    state: BookingState,
+    quotedReply: string = DECLINE_QUOTED,
+  ): Promise<Partial<BookingState>> => {
+    const b = requireBooking(state);
+    if (isDrifted(deps, b)) return {};
+    return handleDecline(deps, b, quotedReply);
+  };

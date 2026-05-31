@@ -127,6 +127,7 @@ type Harness = Readonly<{
   findParseAttemptByHash: ReturnType<typeof vi.fn>;
   getLatestSearch: ReturnType<typeof vi.fn>;
   getSummariesForSearch: ReturnType<typeof vi.fn>;
+  updateBookingFields: ReturnType<typeof vi.fn>;
 }>;
 
 const buildHarness = (opts: {
@@ -187,6 +188,7 @@ const buildHarness = (opts: {
     opts.searchRow === undefined ? buildSearchRow() : opts.searchRow;
   const getLatestSearch = vi.fn(() => searchRow);
   const getSummariesForSearch = vi.fn(() => summaryRows);
+  const updateBookingFields = vi.fn();
   const idsQueue: string[] = [...(opts.newIds ?? ['pa_id_1', 'pa_id_2', 'pa_id_3'])];
   const newId = (): string => idsQueue.shift() ?? 'pa_id_fallback';
   const deps: PresentationDeps = {
@@ -198,6 +200,7 @@ const buildHarness = (opts: {
       findParseAttemptByHash,
       getLatestSearch,
       getSummariesForSearch,
+      updateBookingFields,
     },
     slack,
     jobs,
@@ -223,6 +226,7 @@ const buildHarness = (opts: {
     findParseAttemptByHash,
     getLatestSearch,
     getSummariesForSearch,
+    updateBookingFields,
   };
 };
 
@@ -482,6 +486,9 @@ describe('presentation direct-intent (button clicks, no LLM)', () => {
       'Awaiting purchase',
       'employee picked option opt_1',
     );
+    expect(h.updateBookingFields).toHaveBeenCalledWith(h.deps.db, 'bk_1', {
+      selectedOption: fresh,
+    });
     expect(result).toEqual({
       selectedOption: fresh,
       currentAgent: 'purchase.notifyCoordinator',

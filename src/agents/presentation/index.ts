@@ -3,7 +3,7 @@ import type {
   BookingState,
   Booking as StateBooking,
 } from '../../graph/state.js';
-import type { Booking as DbBooking } from '../../db/schema.js';
+import type { Booking as DbBooking, BookingPatch } from '../../db/schema.js';
 import type { SqliteDatabase } from '../../db/connection.js';
 import type {
   JobsPort,
@@ -63,6 +63,7 @@ export type PresentationQueries = Readonly<{
   ) => ParseAttemptRow | null;
   getLatestSearch: typeof GetLatestSearchFn;
   getSummariesForSearch: typeof GetSummariesForSearchFn;
+  updateBookingFields: (db: SqliteDatabase, id: string, patch: BookingPatch) => DbBooking;
 }>;
 
 export type PresentationSearch = Readonly<{

@@ -121,6 +121,7 @@ const handleStablePrice = async (
     'Awaiting purchase',
     `employee picked option ${optionId}`,
   );
+  deps.queries.updateBookingFields(deps.db, b.bookingId, { selectedOption: fresh });
   await deps.jobs.cancelByPrefix(presentationJobId(b.bookingId));
   return { selectedOption: fresh, currentAgent: NODE.toPurchase };
 };

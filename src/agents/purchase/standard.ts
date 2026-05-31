@@ -120,13 +120,16 @@ export const buildNotifyCoordinator =
   (deps: PurchaseDeps) =>
   async (state: BookingState): Promise<Partial<BookingState>> => {
     const b = requireBooking(state);
-    const selected = state.selectedOption;
+    const selected =
+      state.selectedOption ??
+      deps.queries.getBookingById(deps.db, b.bookingId)?.selectedOption ??
+      null;
     if (!selected) {
       deps.logger.error(
         { event: 'purchase.notify.no_selection', bookingId: b.bookingId },
         'notifyCoordinator called with null selectedOption',
       );
-      return {};
+      return { currentAgent: NODE.terminal };
     }
     const ref = buildSelectedRef(deps, b.bookingId, selected);
     if (!ref) {
@@ -158,7 +161,10 @@ export const buildDetectPurchased =
       'coordinator marked purchased',
     );
     await deps.jobs.cancelByPrefix(receiptJobPrefix(b.bookingId));
-    const selected = state.selectedOption;
+    const selected =
+      state.selectedOption ??
+      deps.queries.getBookingById(deps.db, b.bookingId)?.selectedOption ??
+      null;
     if (selected) {
       await sendConfirmationEmailSafe(
         deps,
