@@ -1,10 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import { buildSendBlocks } from '../../../src/agents/presentation/blocks.js';
+import { SLACK_ACTIONS } from '../../../src/integrations/slack-action-ids.js';
 import type {
   BookingState,
   Booking as StateBooking,
   FlightOption,
 } from '../../../src/graph/state.js';
+
+type ActionsBlock = Readonly<{
+  type: string;
+  elements: ReadonlyArray<{ action_id: string; value?: string; style?: string }>;
+}>;
+
+const actionsBlocks = (blocks: readonly Record<string, unknown>[]): ActionsBlock[] =>
+  blocks.filter((b) => (b as { type?: string }).type === 'actions') as ActionsBlock[];
+
+const luggageRow = (blocks: readonly Record<string, unknown>[]): ActionsBlock | undefined =>
+  actionsBlocks(blocks).find((b) =>
+    b.elements.some((e) => e.action_id === SLACK_ACTIONS.bagWith || e.action_id === SLACK_ACTIONS.bagWithout),
+  );
 
 const buildOption = (overrides: Partial<FlightOption> = {}): FlightOption => ({
   id: 'opt_1',
@@ -107,5 +121,35 @@ describe('employee options card — times + baggage', () => {
       buildState(b, [buildOption({ checkedBagsIncluded: false, carryOnIncluded: false })]),
     );
     expect(renderedText(blocks)).toContain('No checked baggage');
+  });
+});
+
+describe('employee options card — luggage toggle', () => {
+  it('renders a With/Without luggage button pair carrying the bookingId', () => {
+    const b = buildBooking();
+    const row = luggageRow(buildSendBlocks(b, buildState(b, [buildOption()])));
+    expect(row).toBeDefined();
+    const ids = row?.elements.map((e) => e.action_id) ?? [];
+    expect(ids).toContain(SLACK_ACTIONS.bagWith);
+    expect(ids).toContain(SLACK_ACTIONS.bagWithout);
+    expect(row?.elements.every((e) => e.value === b.bookingId)).toBe(true);
+  });
+
+  it('styles "With luggage" primary when baggageOutbound is checked', () => {
+    const b = buildBooking({ baggageOutbound: 'checked', baggageReturn: 'checked' });
+    const row = luggageRow(buildSendBlocks(b, buildState(b, [buildOption()])));
+    const withBtn = row?.elements.find((e) => e.action_id === SLACK_ACTIONS.bagWith);
+    const withoutBtn = row?.elements.find((e) => e.action_id === SLACK_ACTIONS.bagWithout);
+    expect(withBtn?.style).toBe('primary');
+    expect(withoutBtn?.style).toBeUndefined();
+  });
+
+  it('styles "Without luggage" primary when baggageOutbound is not checked', () => {
+    const b = buildBooking({ baggageOutbound: 'carry-on', baggageReturn: 'carry-on' });
+    const row = luggageRow(buildSendBlocks(b, buildState(b, [buildOption()])));
+    const withBtn = row?.elements.find((e) => e.action_id === SLACK_ACTIONS.bagWith);
+    const withoutBtn = row?.elements.find((e) => e.action_id === SLACK_ACTIONS.bagWithout);
+    expect(withoutBtn?.style).toBe('primary');
+    expect(withBtn?.style).toBeUndefined();
   });
 });

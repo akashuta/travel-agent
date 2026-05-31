@@ -4,6 +4,7 @@ import type {
   FlightOption,
 } from '../../graph/state.js';
 import {
+  buildLuggageToggle,
   buildOptionsBlocks,
   type FlightOptionBlock,
   type SlackBlock,
@@ -52,11 +53,12 @@ export const buildSendBlocks = (
   const recommendation = state.recommendation ?? '';
   const optionBlocks = state.flightOptions.map((o, i) => toOptionBlock(o, i, visa));
   const base = buildOptionsBlocks(b.bookingId, recommendation, optionBlocks);
+  const toggle = buildLuggageToggle(b.bookingId, b.baggageOutbound === 'checked');
   const differentReturn =
     b.returnCity !== null && b.returnCity !== b.departureCity
       ? [warningBlock(`Return city differs from origin: *${b.returnCity}*`)]
       : [];
-  return [...differentReturn, ...base];
+  return [...differentReturn, ...base, toggle];
 };
 
 export const buildReminderBlocks = (b: StateBooking): readonly SlackBlock[] => [

@@ -105,6 +105,25 @@ export const buildOptionsBlocks = (
   return [intro, ...optionBlocks, divider(), actionsRow(trailingButtons)];
 };
 
+export const buildLuggageToggle = (
+  bookingId: string,
+  withLuggageActive: boolean,
+): SlackBlock =>
+  actionsRow([
+    {
+      text: 'With luggage',
+      actionId: SLACK_ACTIONS.bagWith,
+      value: bookingId,
+      ...(withLuggageActive ? { style: 'primary' as const } : {}),
+    },
+    {
+      text: 'Without luggage',
+      actionId: SLACK_ACTIONS.bagWithout,
+      value: bookingId,
+      ...(withLuggageActive ? {} : { style: 'primary' as const }),
+    },
+  ]);
+
 export const buildEscalationBlocks = (
   bookingId: string,
   reason: string,
