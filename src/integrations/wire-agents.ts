@@ -5,7 +5,7 @@ import type { Ports } from './ports.js';
 import type { BookingStatus } from '../services/state-machine.js';
 import type { BuildAgentsDeps } from '../agents/index.js';
 import type { SearchResolver } from '../agents/search/shared.js';
-import { buildSearchAgent } from '../agents/search/index.js';
+import { buildSearchAgent, runSearchCore } from '../agents/search/index.js';
 import { getBookingById, updateBookingFields } from '../db/queries.js';
 import {
   insertSearch,
@@ -65,7 +65,11 @@ export const assembleAgentDeps = (input: AssembleInput): BuildAgentsDeps => {
     clock,
     logger,
   });
-  const search = Object.freeze({ refresh: buildSearchAgent(searchDeps).refresh });
+  const search = Object.freeze({
+    refresh: buildSearchAgent(searchDeps).refresh,
+    runCore: (booking: Parameters<typeof runSearchCore>[1], source: Parameters<typeof runSearchCore>[2]) =>
+      runSearchCore(searchDeps, booking, source),
+  });
 
   return Object.freeze({
     orchestrator: {

@@ -17,7 +17,7 @@ import type {
 
 export type InboundAgents = Readonly<{
   confirmation: Pick<ConfirmationAgent, 'applyConfirm' | 'applyDecline'>;
-  presentation: Pick<PresentationAgent, 'applyOption' | 'applySelfBook' | 'send'>;
+  presentation: Pick<PresentationAgent, 'applyOption' | 'applySelfBook' | 'send' | 'applyLuggageChange'>;
   compliance: Pick<ComplianceAgent, 'handleCoordinatorPriceResponse' | 'handleCoordinatorVisaResponse'>;
   purchase: Pick<PurchaseAgent, 'detectPurchased' | 'markReimbursed'>;
 }>;
@@ -96,6 +96,20 @@ export const buildActionHandlers = (deps: InboundDeps): SlackActionHandlers => {
     await afterDecision(ctx.bookingId, result);
   };
 
+  const onLuggageChange = async (
+    ctx: SlackActionContext & { withLuggage: boolean },
+  ): Promise<void> => {
+    const state = loadState(ctx.bookingId);
+    if (!state) {
+      logger.warn(
+        { event: 'slack.inbound.unknown_booking', actionId: ctx.actionId, bookingId: ctx.bookingId },
+        'luggage toggle for unknown booking — ignoring',
+      );
+      return;
+    }
+    await agents.presentation.applyLuggageChange(state, ctx.withLuggage ? 'checked' : 'none');
+  };
+
   const deferred = (action: string): ((ctx: SlackActionContext) => Promise<void>) =>
     async (ctx) => {
       logger.info(
@@ -131,5 +145,6 @@ export const buildActionHandlers = (deps: InboundDeps): SlackActionHandlers => {
     onVisaDecline,
     onMarkPurchased,
     onMarkReimbursed,
+    onLuggageChange,
   });
 };

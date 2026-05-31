@@ -97,6 +97,7 @@ const noopPresentation: PresentationAgent = Object.freeze({
   handleReply: async (_state: BookingState, _reply: PresentationReply) => ({}),
   applyOption: async () => ({}),
   applySelfBook: async () => ({}),
+  applyLuggageChange: async () => ({}),
   reminderTick: async () => ({}),
   escalateOnTimeout: async () => ({}),
 });

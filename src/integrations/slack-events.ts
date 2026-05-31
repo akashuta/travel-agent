@@ -27,6 +27,7 @@ export type SlackActionHandlers = Readonly<{
   onVisaDecline?: SlackActionHandler;
   onMarkPurchased?: SlackActionHandler;
   onMarkReimbursed?: SlackActionHandler;
+  onLuggageChange?: (ctx: SlackActionContext & { withLuggage: boolean }) => Promise<void>;
 }>;
 
 type ActionPayloadShape = {
@@ -76,6 +77,18 @@ export const registerActionHandlers = (
       const idx = optionIndex(parsed.actionId);
       if (idx !== null) {
         await dispatchOptionPick(handlers, parsed, idx);
+        return;
+      }
+      if (
+        parsed.actionId === SLACK_ACTIONS.bagWith ||
+        parsed.actionId === SLACK_ACTIONS.bagWithout
+      ) {
+        if (handlers.onLuggageChange) {
+          await handlers.onLuggageChange({
+            ...parsed,
+            withLuggage: parsed.actionId === SLACK_ACTIONS.bagWith,
+          });
+        }
         return;
       }
       const map: Readonly<Record<string, SlackActionHandler | undefined>> = {

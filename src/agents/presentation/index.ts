@@ -20,6 +20,9 @@ import type {
   getLatestSearch as GetLatestSearchFn,
 } from '../../db/flight-search.js';
 import type { RefreshResult, SelectedRef } from '../search/refresh.js';
+import type { SearchCoreResult } from '../search/core.js';
+import type { FlightSearchSource } from '../../db/flight-search.js';
+import type { BaggageType } from '../../graph/state.js';
 import { QUEUE } from '../../jobs/queue-names.js';
 import {
   buildSendBlocks,
@@ -28,6 +31,7 @@ import {
 } from './blocks.js';
 import { buildHandleReply, type PresentationReply } from './handle-reply.js';
 import { buildApplyOption, buildApplySelfBook } from './apply.js';
+import { buildApplyLuggageChange } from './luggage.js';
 import { NODE } from './node-names.js';
 
 export type PresentationTransition = (
@@ -68,6 +72,7 @@ export type PresentationQueries = Readonly<{
 
 export type PresentationSearch = Readonly<{
   refresh: (state: BookingState, selected: SelectedRef) => Promise<RefreshResult>;
+  runCore: (booking: StateBooking, source: FlightSearchSource) => Promise<SearchCoreResult>;
 }>;
 
 export type PresentationDeps = Readonly<{
@@ -94,6 +99,10 @@ export type PresentationAgent = Readonly<{
     optionIndex: number,
   ) => Promise<Partial<BookingState>>;
   applySelfBook: (state: BookingState) => Promise<Partial<BookingState>>;
+  applyLuggageChange: (
+    state: BookingState,
+    choice: BaggageType,
+  ) => Promise<Partial<BookingState>>;
   reminderTick: (state: BookingState) => Promise<Partial<BookingState>>;
   escalateOnTimeout: (state: BookingState) => Promise<Partial<BookingState>>;
 }>;
@@ -183,6 +192,7 @@ export const buildPresentationAgent = (deps: PresentationDeps): PresentationAgen
     handleReply: buildHandleReply(deps),
     applyOption: buildApplyOption(deps),
     applySelfBook: buildApplySelfBook(deps),
+    applyLuggageChange: buildApplyLuggageChange(deps),
     reminderTick: buildReminderTick(deps),
     escalateOnTimeout: buildEscalateOnTimeout(deps),
   });
