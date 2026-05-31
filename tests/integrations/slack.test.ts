@@ -87,8 +87,8 @@ describe('slack blocks', () => {
 
   it('options blocks include per-option buttons + self-purchase + none', () => {
     const opts = [
-      { index: 0, carrier: 'BA', route: 'KBP→AYT', durationLabel: '4h', priceLabel: '$200', stopsLabel: '0', baggageLabel: 'carry-on', visaNote: null, operatingCarrierNote: null },
-      { index: 1, carrier: 'PS', route: 'KBP→AYT', durationLabel: '5h', priceLabel: '$220', stopsLabel: '1', baggageLabel: 'carry-on', visaNote: null, operatingCarrierNote: null },
+      { index: 0, carrier: 'BA', airportLine: 'Kyiv, Ukraine (KBP) → Antalya (AYT)', durationLabel: '4h', priceLabel: '$200', stopsLabel: '0', baggageLabel: 'carry-on', visaNote: null, operatingCarrierNote: null },
+      { index: 1, carrier: 'PS', airportLine: 'Kyiv, Ukraine (KBP) → Antalya (AYT)', durationLabel: '5h', priceLabel: '$220', stopsLabel: '1', baggageLabel: 'carry-on', visaNote: null, operatingCarrierNote: null },
     ];
     const blocks = buildOptionsBlocks('bk_1', 'Pick option 1', opts);
     const actions = blocks.find((b) => (b as { type: string }).type === 'actions') as
@@ -132,7 +132,7 @@ describe('slack client helpers', () => {
       'bk_1',
       'Recommendation text',
       [
-        { index: 0, carrier: 'BA', route: 'A→B', durationLabel: '4h', priceLabel: '$1', stopsLabel: '0', baggageLabel: 'none', visaNote: null, operatingCarrierNote: null },
+        { index: 0, carrier: 'BA', airportLine: 'A → B', durationLabel: '4h', priceLabel: '$1', stopsLabel: '0', baggageLabel: 'none', visaNote: null, operatingCarrierNote: null },
       ],
       'thread-99',
     );

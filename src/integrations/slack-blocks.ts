@@ -18,7 +18,7 @@ export type ConfirmationContext = Readonly<{
 export type FlightOptionBlock = Readonly<{
   index: number;
   carrier: string;
-  route: string;
+  airportLine: string;
   durationLabel: string;
   priceLabel: string;
   stopsLabel: string;
@@ -77,11 +77,15 @@ export const buildConfirmationBlocks = (
   ];
 };
 
+const timeRow = (opt: FlightOptionBlock): string => {
+  const lead = opt.timeLabel ? `${opt.timeLabel} · ` : '';
+  return `🕑 ${lead}${opt.durationLabel} · ${opt.stopsLabel}`;
+};
+
 const optionSection = (opt: FlightOptionBlock): readonly SlackBlock[] => {
-  const visa = opt.visaNote ? `\n• Visa: ${opt.visaNote}` : '';
+  const visa = opt.visaNote ? `\n🛂 Visa: ${opt.visaNote}` : '';
   const op = opt.operatingCarrierNote ? `\n• Operated by: ${opt.operatingCarrierNote}` : '';
-  const time = opt.timeLabel ? `\n• Times: ${opt.timeLabel}` : '';
-  const body = `*Option ${opt.index + 1}* — *${opt.carrier}*\n• Route: ${opt.route}${time}\n• Stops: ${opt.stopsLabel}\n• Duration: ${opt.durationLabel}\n• Price: *${opt.priceLabel}*\n• Baggage: ${opt.baggageLabel}${visa}${op}`;
+  const body = `*Option ${opt.index + 1} — ${opt.carrier}*\n✈ ${opt.airportLine}\n${timeRow(opt)}\n💵 ${opt.priceLabel} · 🧳 ${opt.baggageLabel}${visa}${op}`;
   return [section(body)];
 };
 

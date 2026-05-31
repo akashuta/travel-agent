@@ -9,9 +9,17 @@ import {
   type FlightOptionBlock,
   type SlackBlock,
 } from '../../integrations/slack-blocks.js';
-import { baggageLabel, timeLabel } from './flight-detail.js';
+import { sanitizeText } from '../../utils/sanitize.js';
+import { airportLabel } from '../../services/airport-label.js';
+import { baggageLabel, timesOnly } from './flight-detail.js';
 
 const formatPrice = (usd: number): string => `$${Math.round(usd)}`;
+
+const airportLine = (option: FlightOption): string => {
+  const from = option.departIata ? airportLabel(option.departIata) : sanitizeText(option.summary);
+  const to = option.arriveIata ? airportLabel(option.arriveIata) : '';
+  return to ? `${from} → ${to}` : from;
+};
 
 const visaNote = (state: BookingState): string | null => {
   const v = state.visaStatus;
@@ -29,13 +37,13 @@ const toOptionBlock = (
   visa: string | null,
 ): FlightOptionBlock => ({
   index,
-  carrier: option.carrier,
-  route: option.summary,
+  carrier: sanitizeText(option.carrier),
+  airportLine: airportLine(option),
   durationLabel: `${Math.floor(option.durationMinutes / 60)}h${(option.durationMinutes % 60).toString().padStart(2, '0')}m`,
   priceLabel: formatPrice(option.priceUsd),
   stopsLabel: option.segments <= 1 ? 'non-stop' : `${option.segments - 1} stop(s)`,
   baggageLabel: baggageLabel(option.carryOnIncluded, option.checkedBagsIncluded),
-  timeLabel: timeLabel(option.departAt, option.arriveAt, option.departIata, option.arriveIata),
+  timeLabel: timesOnly(option.departAt, option.arriveAt),
   visaNote: visa,
   operatingCarrierNote: null,
 });

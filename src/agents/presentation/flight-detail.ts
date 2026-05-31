@@ -20,6 +20,16 @@ export const timeLabel = (
   return `${from} → ${to}`;
 };
 
+export const timesOnly = (
+  departAt: string | null | undefined,
+  arriveAt: string | null | undefined,
+): string | null => {
+  const dep = localHhmm(departAt);
+  const arr = localHhmm(arriveAt);
+  if (!dep || !arr) return null;
+  return `${dep} → ${arr}`;
+};
+
 export const baggageLabel = (
   carryOnIncluded: boolean,
   checkedBagsIncluded: boolean,

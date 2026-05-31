@@ -94,6 +94,21 @@ describe('employee options card — times + baggage', () => {
     expect(text).toContain('→');
   });
 
+  it('renders a city + country airport line and drops the redundant Route line', () => {
+    const b = buildBooking();
+    const blocks = buildSendBlocks(b, buildState(b, [buildOption()]));
+    const text = renderedText(blocks);
+    expect(text).toContain('Kyiv, Ukraine (KBP)');
+    expect(text).toContain('Lisbon, Portugal (LIS)');
+    expect(text).not.toContain('Route:');
+  });
+
+  it('headers each option with "Option N — <carrier>"', () => {
+    const b = buildBooking();
+    const blocks = buildSendBlocks(b, buildState(b, [buildOption()]));
+    expect(renderedText(blocks)).toContain('*Option 1 — LOT*');
+  });
+
   it('renders "Checked bag" when checked bags are included (not "see itinerary")', () => {
     const b = buildBooking();
     const blocks = buildSendBlocks(
