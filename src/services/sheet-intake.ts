@@ -89,6 +89,7 @@ export const buildSheetIntake =
         return;
       }
       const booking = insertBooking(deps.db, newBooking);
+      await deps.sheets.updateRow(row.rowNumber, { bookingId: booking.bookingId });
       await deps.sheets.clearTrigger(row.rowNumber);
       await deps.startBooking(booking);
       deps.logger.info(

@@ -1,7 +1,7 @@
 import type { Logger } from '../utils/logger.js';
 import type { SqliteDatabase } from '../db/connection.js';
 import type { SheetsPort } from '../integrations/ports.js';
-import type { AgentWritableFields } from '../integrations/sheets-schema.js';
+import type { AgentWritableFields, BookingRowInput } from '../integrations/sheets-schema.js';
 import type { Booking as DbBooking } from '../db/schema.js';
 import type { FlightOption } from '../graph/state.js';
 import { getBookingById } from '../db/queries.js';
@@ -37,6 +37,30 @@ const writableFor = (booking: DbBooking): AgentWritableFields => {
     : withEsc;
 };
 
+const rowFor = (booking: DbBooking): BookingRowInput => ({
+  bookingId: booking.bookingId,
+  employeeId: booking.employeeId,
+  departureCity: booking.departureCity,
+  destination: booking.destination,
+  departureFrom: booking.dates.from,
+  departureTo: booking.dates.to ?? '',
+  returnDate: booking.dates.return ?? '',
+  returnCity: booking.returnCity ?? '',
+  departureAirportPref: booking.departureAirports[0] ?? '',
+  returnAirportPref: booking.returnAirports[0] ?? '',
+  passportCountry: booking.passportCountry,
+  baggageOutbound: booking.baggageOutbound,
+  baggageReturn: booking.baggageReturn,
+  plus1: booking.travelingWithPlus1 ? 'yes' : 'no',
+  ppApproved: booking.ppApproved,
+  status: booking.status,
+  escalationReason: booking.escalationReason ?? '',
+  assignedCoordinator: booking.assignedCoordinator ?? '',
+  ...(booking.selectedOption
+    ? { confirmedFlightDetails: formatConfirmedFlight(booking.selectedOption) }
+    : {}),
+});
+
 export const buildSheetSync =
   (deps: SheetSyncDeps) =>
   async (bookingId: string): Promise<void> => {
@@ -45,13 +69,14 @@ export const buildSheetSync =
       deps.logger.debug({ event: 'sheet-sync.no_booking', bookingId }, 'sheet-sync: booking not found');
       return;
     }
-    const loc = await deps.sheets.findRowByEmployeeId(booking.employeeId);
-    if (!loc) {
-      deps.logger.debug(
-        { event: 'sheet-sync.no_row', bookingId, employeeId: booking.employeeId },
-        'sheet-sync: no sheet row for employee',
-      );
+    const loc = await deps.sheets.findRowByBookingId(booking.bookingId);
+    if (loc) {
+      await deps.sheets.updateRow(loc.rowNumber, writableFor(booking));
       return;
     }
-    await deps.sheets.updateRow(loc.rowNumber, writableFor(booking));
+    await deps.sheets.appendRow(rowFor(booking));
+    deps.logger.debug(
+      { event: 'sheet-sync.appended', bookingId: booking.bookingId },
+      'sheet-sync: appended a new sheet row',
+    );
   };

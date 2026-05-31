@@ -8,17 +8,18 @@ import { buildSheetSync } from '../../src/services/sheet-sync.js';
 const logger = pino({ level: 'silent' }, { write: () => true } as unknown as NodeJS.WritableStream);
 
 describe('buildSheetSync', () => {
-  it('writes the status to the employee row when the row exists', async () => {
+  it('updates the row found by bookingId', async () => {
     const { db } = freshTempDb();
     const booking = insertBooking(db, sampleBooking({ ppApproved: 'yes' }));
     const sheets = createSheetsFake();
-    sheets.findRowByEmployeeId.mockResolvedValueOnce({ rowNumber: 5, trigger: '' });
+    sheets.findRowByBookingId.mockResolvedValueOnce({ rowNumber: 5, trigger: '' });
     const sync = buildSheetSync({ db, sheets, logger });
 
     await sync(booking.bookingId);
 
-    expect(sheets.findRowByEmployeeId).toHaveBeenCalledWith(booking.employeeId);
+    expect(sheets.findRowByBookingId).toHaveBeenCalledWith(booking.bookingId);
     expect(sheets.updateRow).toHaveBeenCalledWith(5, expect.objectContaining({ status: 'Pending' }));
+    expect(sheets.appendRow).not.toHaveBeenCalled();
   });
 
   it('writes the persisted baggage choice to the row', async () => {
@@ -26,7 +27,7 @@ describe('buildSheetSync', () => {
     const booking = insertBooking(db, sampleBooking({ ppApproved: 'yes' }));
     updateBookingFields(db, booking.bookingId, { baggageOutbound: 'checked', baggageReturn: 'checked' });
     const sheets = createSheetsFake();
-    sheets.findRowByEmployeeId.mockResolvedValueOnce({ rowNumber: 9, trigger: '' });
+    sheets.findRowByBookingId.mockResolvedValueOnce({ rowNumber: 9, trigger: '' });
     const sync = buildSheetSync({ db, sheets, logger });
 
     await sync(booking.bookingId);
@@ -42,7 +43,7 @@ describe('buildSheetSync', () => {
     const booking = insertBooking(db, sampleBooking({ ppApproved: 'yes' }));
     updateBookingFields(db, booking.bookingId, { escalationReason: 'visa unverifiable' });
     const sheets = createSheetsFake();
-    sheets.findRowByEmployeeId.mockResolvedValueOnce({ rowNumber: 7, trigger: '' });
+    sheets.findRowByBookingId.mockResolvedValueOnce({ rowNumber: 7, trigger: '' });
     const sync = buildSheetSync({ db, sheets, logger });
 
     await sync(booking.bookingId);
@@ -64,7 +65,7 @@ describe('buildSheetSync', () => {
       },
     });
     const sheets = createSheetsFake();
-    sheets.findRowByEmployeeId.mockResolvedValueOnce({ rowNumber: 11, trigger: '' });
+    sheets.findRowByBookingId.mockResolvedValueOnce({ rowNumber: 11, trigger: '' });
     const sync = buildSheetSync({ db, sheets, logger });
 
     await sync(booking.bookingId);
@@ -75,16 +76,24 @@ describe('buildSheetSync', () => {
     expect(fields.confirmedFlightDetails).toContain('$84');
   });
 
-  it('is a safe no-op when the booking has no sheet row', async () => {
+  it('appends a new row (with bookingId) when no sheet row exists yet', async () => {
     const { db } = freshTempDb();
     const booking = insertBooking(db, sampleBooking({ ppApproved: 'yes' }));
     const sheets = createSheetsFake();
-    sheets.findRowByEmployeeId.mockResolvedValueOnce(null);
+    sheets.findRowByBookingId.mockResolvedValueOnce(null);
     const sync = buildSheetSync({ db, sheets, logger });
 
     await sync(booking.bookingId);
 
     expect(sheets.updateRow).not.toHaveBeenCalled();
+    expect(sheets.appendRow).toHaveBeenCalledTimes(1);
+    expect(sheets.appendRow).toHaveBeenCalledWith(
+      expect.objectContaining({
+        bookingId: booking.bookingId,
+        employeeId: booking.employeeId,
+        status: 'Pending',
+      }),
+    );
   });
 
   it('is a safe no-op when the booking does not exist', async () => {
@@ -94,7 +103,8 @@ describe('buildSheetSync', () => {
 
     await sync('missing');
 
-    expect(sheets.findRowByEmployeeId).not.toHaveBeenCalled();
+    expect(sheets.findRowByBookingId).not.toHaveBeenCalled();
     expect(sheets.updateRow).not.toHaveBeenCalled();
+    expect(sheets.appendRow).not.toHaveBeenCalled();
   });
 });

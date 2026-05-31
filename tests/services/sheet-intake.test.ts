@@ -38,6 +38,7 @@ const row = (overrides: Partial<BookingRow> = {}): BookingRow => ({
   status: '',
   bookingLink: '',
   confirmedFlightDetails: '',
+  bookingId: '',
   ...overrides,
 });
 
@@ -107,6 +108,27 @@ describe('buildSheetIntake', () => {
     expect(listBookingsByEmployee(db, 'U_new')).toHaveLength(1);
     expect(sheets.clearTrigger).toHaveBeenCalledWith(2);
     expect(startBooking).toHaveBeenCalledTimes(1);
+  });
+
+  it('writes the new bookingId back to the row before starting the graph', async () => {
+    const { db } = freshTempDb();
+    const sheets = createSheetsFake();
+    sheets.readAllRows.mockResolvedValueOnce([row({ employeeId: 'U_wb', trigger: 'start' })]);
+    const startBooking = vi.fn(async () => undefined);
+    const intake = buildSheetIntake({
+      db,
+      sheets,
+      startBooking,
+      ids: { newId: () => 'bk-wb' },
+      logger,
+    });
+
+    await intake();
+
+    expect(sheets.updateRow).toHaveBeenCalledWith(2, { bookingId: 'bk-wb' });
+    const writeOrder = sheets.updateRow.mock.invocationCallOrder[0] ?? Infinity;
+    const startOrder = startBooking.mock.invocationCallOrder[0] ?? -Infinity;
+    expect(writeOrder).toBeLessThan(startOrder);
   });
 
   it('skips a row whose employee already has an active booking', async () => {

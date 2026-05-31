@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { buildSheetsClient, type SheetsApi } from '../../src/integrations/sheets.js';
+import { BOOKING_COLUMNS, COLUMN_INDEX } from '../../src/integrations/sheets-schema.js';
 
 type GetParams = { range: string };
 type AppendParams = { range: string; requestBody: { values: unknown } };
@@ -66,7 +67,7 @@ describe('sheets client', () => {
   it('readAllRows decodes rows and skips empty employee ids', async () => {
     const { api } = buildApi({
       valuesByRange: {
-        'Bookings!A2:AB': [sampleBookingRow, ['']],
+        'Bookings!A2:AC': [sampleBookingRow, ['']],
       },
     });
     const client = buildSheetsClient(api, 'sheet-123');
@@ -214,6 +215,34 @@ describe('sheets client', () => {
     expect(rows[0]?.location).toBe('Antalya');
     expect(rows[0]?.actualCostPerPerson).toBe(410);
     expect(rows[0]?.planVsFactDelta).toBe(-120);
+  });
+
+  it('findRowByBookingId matches on the bookingId column', async () => {
+    const rowWithId = [...sampleBookingRow, 'BK-9'];
+    const { api } = buildApi({ valuesByRange: { 'Bookings!A2:AC': [rowWithId] } });
+    const client = buildSheetsClient(api, 'sheet-123');
+    const loc = await client.findRowByBookingId('BK-9');
+    expect(loc?.rowNumber).toBe(2);
+  });
+
+  it('findRowByBookingId returns null when nothing matches', async () => {
+    const { api } = buildApi({ valuesByRange: { 'Bookings!A2:AC': [sampleBookingRow] } });
+    const client = buildSheetsClient(api, 'sheet-123');
+    expect(await client.findRowByBookingId('nope')).toBeNull();
+  });
+
+  it('appendRow appends a guarded full-width row to the bookings tab', async () => {
+    const { api, append } = buildApi();
+    const client = buildSheetsClient(api, 'sheet-123');
+    await client.appendRow({ employeeId: 'U1', status: 'Pending', bookingId: 'BK-1' });
+    expect(append).toHaveBeenCalledTimes(1);
+    const call = lastCall<AppendParams>(append);
+    expect(call.range).toBe('Bookings!A:AC');
+    const row = (call.requestBody.values as readonly (readonly string[])[])[0]!;
+    expect(row).toHaveLength(BOOKING_COLUMNS.length);
+    expect(row[0]).toBe('U1');
+    expect(row[COLUMN_INDEX.status]).toBe('Pending');
+    expect(row[COLUMN_INDEX.bookingId]).toBe('BK-1');
   });
 
   it('readConfig parses budget cap and destinations', async () => {

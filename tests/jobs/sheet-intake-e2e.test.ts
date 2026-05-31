@@ -47,6 +47,7 @@ const sheetRow = (employeeId: string): BookingRow => ({
   status: '',
   bookingLink: '',
   confirmedFlightDetails: '',
+  bookingId: '',
 });
 
 describe('sheet intake e2e (real graph, fake ports)', () => {

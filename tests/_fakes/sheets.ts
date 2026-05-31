@@ -8,6 +8,8 @@ export type SheetsFake = Readonly<{
   clearTrigger: ReturnType<typeof vi.fn>;
   appendAuditLog: ReturnType<typeof vi.fn>;
   findRowByEmployeeId: ReturnType<typeof vi.fn>;
+  findRowByBookingId: ReturnType<typeof vi.fn>;
+  appendRow: ReturnType<typeof vi.fn>;
 }> &
   SheetsPort;
 
@@ -19,5 +21,17 @@ export const createSheetsFake = (): SheetsFake => {
   const findRowByEmployeeId = vi.fn(
     async (): Promise<SheetsBookingLocator | null> => null,
   );
-  return Object.freeze({ readAllRows, updateRow, clearTrigger, appendAuditLog, findRowByEmployeeId });
+  const findRowByBookingId = vi.fn(
+    async (): Promise<SheetsBookingLocator | null> => null,
+  );
+  const appendRow = vi.fn(async (): Promise<void> => undefined);
+  return Object.freeze({
+    readAllRows,
+    updateRow,
+    clearTrigger,
+    appendAuditLog,
+    findRowByEmployeeId,
+    findRowByBookingId,
+    appendRow,
+  });
 };

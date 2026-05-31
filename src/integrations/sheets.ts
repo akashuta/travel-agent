@@ -3,14 +3,17 @@ import type { Env, ServiceAccountJson } from '../config/env.js';
 import {
   AGENT_WRITABLE_COLUMNS,
   BOOKINGS_FIRST_DATA_ROW,
+  BOOKINGS_LAST_COL,
   SHEETS_TABS,
   cellRange,
   decodeBookingRow,
+  encodeRow,
   fullRange,
   type AgentWritableFields,
   type AuditSheetEntry,
   type BookingColumn,
   type BookingRow,
+  type BookingRowInput,
   type BudgetSummaryRow,
   type TripConfig,
 } from './sheets-schema.js';
@@ -31,6 +34,8 @@ export type SheetsClient = Readonly<{
   clearTrigger: (rowNumber: number) => Promise<void>;
   appendAuditLog: (entry: AuditSheetEntry) => Promise<void>;
   findRowByEmployeeId: (employeeId: string) => Promise<SheetsBookingLocator | null>;
+  findRowByBookingId: (bookingId: string) => Promise<SheetsBookingLocator | null>;
+  appendRow: (fields: BookingRowInput) => Promise<void>;
   readConfig: () => Promise<TripConfig>;
   appendBudgetRow: (row: BudgetSummaryRow) => Promise<void>;
   readBudgetRows: () => Promise<readonly BudgetSummaryRow[]>;
@@ -127,6 +132,27 @@ const findRowByEmployeeId =
     return hit ? Object.freeze({ rowNumber: hit.rowNumber, trigger: hit.trigger }) : null;
   };
 
+const findRowByBookingId =
+  (deps: SheetsDeps) =>
+  async (bookingId: string): Promise<SheetsBookingLocator | null> => {
+    const rows = await readAllRows(deps)();
+    const hit = rows.find((r) => r.bookingId === bookingId);
+    return hit ? Object.freeze({ rowNumber: hit.rowNumber, trigger: hit.trigger }) : null;
+  };
+
+const appendRow =
+  (deps: SheetsDeps) =>
+  async (fields: BookingRowInput): Promise<void> => {
+    const values = encodeRow(fields).map((v) => guardFormula(v));
+    await deps.api.spreadsheets.values.append({
+      spreadsheetId: deps.spreadsheetId,
+      range: `${SHEETS_TABS.bookings}!A:${BOOKINGS_LAST_COL}`,
+      valueInputOption: 'RAW',
+      insertDataOption: 'INSERT_ROWS',
+      requestBody: { values: [values] },
+    });
+  };
+
 const appendAuditLog =
   (deps: SheetsDeps) =>
   async (entry: AuditSheetEntry): Promise<void> => {
@@ -186,6 +212,8 @@ export const buildSheetsClient = (
     clearTrigger: clearTrigger(deps),
     appendAuditLog: appendAuditLog(deps),
     findRowByEmployeeId: findRowByEmployeeId(deps),
+    findRowByBookingId: findRowByBookingId(deps),
+    appendRow: appendRow(deps),
     readConfig: readConfig(deps),
     appendBudgetRow: makeAppendBudgetRow(deps),
     readBudgetRows: makeReadBudgetRows(deps),

@@ -7,7 +7,7 @@ export const SHEETS_TABS = Object.freeze({
 
 export const BOOKINGS_HEADER_ROW = 1;
 export const BOOKINGS_FIRST_DATA_ROW = 2;
-export const BOOKINGS_LAST_COL = 'AB';
+export const BOOKINGS_LAST_COL = 'AC';
 
 export const BOOKING_COLUMNS = Object.freeze([
   'employeeId',
@@ -38,6 +38,7 @@ export const BOOKING_COLUMNS = Object.freeze([
   'status',
   'bookingLink',
   'confirmedFlightDetails',
+  'bookingId',
 ] as const);
 
 export type BookingColumn = (typeof BOOKING_COLUMNS)[number];
@@ -74,6 +75,7 @@ export type BookingRow = Readonly<{
   status: string;
   bookingLink: string;
   confirmedFlightDetails: string;
+  bookingId: string;
 }>;
 
 export const AGENT_WRITABLE_COLUMNS: ReadonlySet<BookingColumn> = new Set<BookingColumn>([
@@ -83,6 +85,7 @@ export const AGENT_WRITABLE_COLUMNS: ReadonlySet<BookingColumn> = new Set<Bookin
   'confirmedFlightDetails',
   'baggageOutbound',
   'baggageReturn',
+  'bookingId',
 ]);
 
 export type AgentWritableFields = Partial<
@@ -94,6 +97,7 @@ export type AgentWritableFields = Partial<
     | 'confirmedFlightDetails'
     | 'baggageOutbound'
     | 'baggageReturn'
+    | 'bookingId'
   >
 >;
 
@@ -126,6 +130,7 @@ export const BOOKING_COLUMN_LABELS: Readonly<Record<BookingColumn, string>> = Ob
   status: 'Status',
   bookingLink: 'Booking link',
   confirmedFlightDetails: 'Confirmed flight details',
+  bookingId: 'Booking ID',
 });
 
 export type TripConfig = Readonly<{
@@ -200,7 +205,13 @@ export const decodeBookingRow = (rowNumber: number, raw: readonly string[]): Boo
     status: cellAt(raw, 25),
     bookingLink: cellAt(raw, 26),
     confirmedFlightDetails: cellAt(raw, 27),
+    bookingId: cellAt(raw, 28),
   });
+
+export type BookingRowInput = Partial<Record<BookingColumn, string>>;
+
+export const encodeRow = (fields: BookingRowInput): string[] =>
+  BOOKING_COLUMNS.map((col) => fields[col] ?? '');
 
 const columnLetter = (index0: number): string => {
   const base = 'A'.charCodeAt(0);

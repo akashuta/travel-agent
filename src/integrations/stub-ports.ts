@@ -17,6 +17,10 @@ export const stubSheetsPort = (logger: Logger): SheetsPort =>
       logger.debug({ event: 'sheets-stub', op: 'appendAuditLog' }, 'stub sheets: appendAuditLog ignored');
     },
     findRowByEmployeeId: async () => null,
+    findRowByBookingId: async () => null,
+    appendRow: async () => {
+      logger.debug({ event: 'sheets-stub', op: 'appendRow' }, 'stub sheets: appendRow ignored');
+    },
   });
 
 export const stubGmailPort = (logger: Logger): GmailPort =>

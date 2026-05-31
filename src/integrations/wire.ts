@@ -93,6 +93,8 @@ export const buildSheetsPort = (client: SheetsClient): SheetsPort => {
     clearTrigger: (rowNumber) => client.clearTrigger(rowNumber),
     appendAuditLog: (entry) => client.appendAuditLog(entry),
     findRowByEmployeeId: (employeeId) => client.findRowByEmployeeId(employeeId),
+    findRowByBookingId: (bookingId) => client.findRowByBookingId(bookingId),
+    appendRow: (fields) => client.appendRow(fields),
   };
   return Object.freeze(port);
 };

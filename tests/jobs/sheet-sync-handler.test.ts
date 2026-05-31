@@ -40,6 +40,7 @@ const sheetRow = (employeeId: string): BookingRow => ({
   status: '',
   bookingLink: '',
   confirmedFlightDetails: '',
+  bookingId: '',
 });
 
 describe('makeSheetSyncHandler', () => {
