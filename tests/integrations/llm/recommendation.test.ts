@@ -144,6 +144,22 @@ describe('generateRecommendation', () => {
     expect(call.model).toBe('claude-sonnet-4-6');
   });
 
+  it('injects the coordinator trip prompt into the system prompt when provided', async () => {
+    const { client, create } = buildClient(async () => textResponse('ok'));
+    const generate = buildGenerateRecommendation(client);
+    await generate([sampleSummary()], 'Arrival in Antalya no later than 20:00 on June 12');
+    const call = create.mock.calls[0]?.[0] as { system: string };
+    expect(call.system).toContain('Arrival in Antalya no later than 20:00 on June 12');
+  });
+
+  it('omits the coordinator section when the prompt is empty', async () => {
+    const { client, create } = buildClient(async () => textResponse('ok'));
+    const generate = buildGenerateRecommendation(client);
+    await generate([sampleSummary()], '   ');
+    const call = create.mock.calls[0]?.[0] as { system: string };
+    expect(call.system).not.toContain('Coordinator');
+  });
+
   it('honours a custom model argument', async () => {
     const { client, create } = buildClient(async () => textResponse('ok'));
     const generate = buildGenerateRecommendation(client, 'claude-opus-4-7');

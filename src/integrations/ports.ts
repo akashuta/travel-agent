@@ -107,6 +107,7 @@ export type LlmPort = Readonly<{
   extractReceipt(input: ReceiptInput): Promise<ReceiptData>;
   generateRecommendation(
     summaries: readonly DuffelOptionSummary[],
+    coordinatorPrompt?: string,
   ): Promise<string>;
 }>;
 

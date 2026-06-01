@@ -23,7 +23,8 @@ import { buildSheetSync } from './services/sheet-sync.js';
 import { makeEnsureBookingsHeader } from './integrations/sheets-header.js';
 import type { SheetsPort } from './integrations/ports.js';
 import type { RunBooking } from './server/dev-bookings.js';
-import { DEFAULT_PORT } from './config/constants.js';
+import { DEFAULT_PORT, TRIP_PROMPT_CONFIG_KEY } from './config/constants.js';
+import { setConfig } from './db/queries.js';
 import type { BootHandles } from './lifecycle/boot-handles.js';
 import { startScheduler } from './jobs/scheduler.js';
 import { createRedisConnection, closeRedisConnection, type RedisConnection } from './jobs/redis.js';
@@ -129,6 +130,15 @@ export const boot = async (): Promise<BootHandles> => {
         'could not ensure Bookings header row',
       ),
     );
+    await buildSheetsClient(sheetsApi, sheetId)
+      .readConfig()
+      .then((cfg) => setConfig(db, TRIP_PROMPT_CONFIG_KEY, cfg.coordinatorPrompt))
+      .catch((err: unknown) =>
+        logger.warn(
+          { event: 'trip-prompt.load_failed', err: err instanceof Error ? err.message : String(err) },
+          'could not load coordinator trip prompt from sheet config',
+        ),
+      );
   }
 
   const llm = buildLlmClients(env);

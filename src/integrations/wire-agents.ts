@@ -6,7 +6,8 @@ import type { BookingStatus } from '../services/state-machine.js';
 import type { BuildAgentsDeps } from '../agents/index.js';
 import type { SearchResolver } from '../agents/search/shared.js';
 import { buildSearchAgent, runSearchCore } from '../agents/search/index.js';
-import { getBookingById, updateBookingFields } from '../db/queries.js';
+import { getBookingById, getConfig, updateBookingFields } from '../db/queries.js';
+import { TRIP_PROMPT_CONFIG_KEY } from '../config/constants.js';
 import {
   insertSearch,
   insertSummaries,
@@ -65,6 +66,10 @@ export const assembleAgentDeps = (input: AssembleInput): BuildAgentsDeps => {
     ids,
     clock,
     logger,
+    tripPrompt: () => {
+      const value = getConfig(db, TRIP_PROMPT_CONFIG_KEY);
+      return typeof value === 'string' ? value : null;
+    },
   });
   const search = Object.freeze({
     refresh: buildSearchAgent(searchDeps).refresh,

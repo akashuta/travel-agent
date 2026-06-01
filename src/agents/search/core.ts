@@ -150,8 +150,12 @@ export const safeRecommendation = async (
   summaries: readonly DuffelOptionSummary[],
 ): Promise<string> => {
   const sanitised = sanitizeJson(summaries) as readonly DuffelOptionSummary[];
+  const tripPrompt = deps.tripPrompt?.();
   try {
-    return await deps.llm.generateRecommendation(sanitised);
+    return await deps.llm.generateRecommendation(
+      sanitised,
+      tripPrompt && tripPrompt.length > 0 ? tripPrompt : undefined,
+    );
   } catch (err) {
     deps.logger.warn(
       { event: 'search.recommendation.failed', err: err instanceof Error ? err.message : String(err) },

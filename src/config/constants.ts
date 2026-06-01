@@ -2,6 +2,8 @@ export const PRICE_THRESHOLD_USD = 1500;
 
 export const MAX_AGENT_RETRIES = 3;
 
+export const TRIP_PROMPT_CONFIG_KEY = 'coordinator_prompt';
+
 export const LOG_REDACT_PATHS: readonly string[] = [
   '*.password',
   '*.token',

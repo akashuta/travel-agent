@@ -49,6 +49,7 @@ export type SearchDeps = Readonly<{
   ids: Readonly<{ newId: () => string }>;
   clock: Readonly<{ nowIso: () => string }>;
   logger: Logger;
+  tripPrompt?: () => string | null;
 }>;
 
 export const requireBooking = (state: BookingState): StateBooking => {
