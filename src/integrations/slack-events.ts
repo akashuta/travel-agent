@@ -4,6 +4,8 @@ import { SLACK_ACTIONS } from './slack-blocks.js';
 
 const stringify = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
+export type SlackRespond = (message: Readonly<Record<string, unknown>>) => Promise<unknown>;
+
 export type SlackActionContext = Readonly<{
   bookingId: string;
   userId: string;
@@ -11,6 +13,7 @@ export type SlackActionContext = Readonly<{
   ts: string;
   actionId: string;
   triggerId: string;
+  respond?: SlackRespond;
 }>;
 
 export type SlackActionHandler = (ctx: SlackActionContext) => Promise<void>;
@@ -28,6 +31,7 @@ export type SlackActionHandlers = Readonly<{
   onVisaDecline?: SlackActionHandler;
   onMarkPurchased?: SlackActionHandler;
   onMarkReimbursed?: SlackActionHandler;
+  onCannotPurchase?: SlackActionHandler;
   onEscalationProceed?: SlackActionHandler;
   onEscalationCancel?: SlackActionHandler;
   onEscalationEdit?: SlackActionHandler;
@@ -72,13 +76,14 @@ export const registerActionHandlers = (
   handlers: SlackActionHandlers,
   logger: Logger,
 ): void => {
-  app.action(/.+/, async ({ ack, body }) => {
+  app.action(/.+/, async ({ ack, body, respond }) => {
     await ack();
-    const parsed = parseActionPayload(body as unknown as ActionPayloadShape);
-    if (!parsed) {
+    const base = parseActionPayload(body as unknown as ActionPayloadShape);
+    if (!base) {
       logger.warn({ event: 'slack.action.unparseable' }, 'unparseable slack action');
       return;
     }
+    const parsed: SlackActionContext = { ...base, respond: respond as unknown as SlackRespond };
     try {
       const idx = optionIndex(parsed.actionId);
       if (idx !== null) {
@@ -109,6 +114,7 @@ export const registerActionHandlers = (
         [SLACK_ACTIONS.visaDecline]: handlers.onVisaDecline,
         [SLACK_ACTIONS.markPurchased]: handlers.onMarkPurchased,
         [SLACK_ACTIONS.markReimbursed]: handlers.onMarkReimbursed,
+        [SLACK_ACTIONS.cannotPurchase]: handlers.onCannotPurchase,
         [SLACK_ACTIONS.escalationProceed]: handlers.onEscalationProceed,
         [SLACK_ACTIONS.escalationCancel]: handlers.onEscalationCancel,
         [SLACK_ACTIONS.escalationEdit]: handlers.onEscalationEdit,
