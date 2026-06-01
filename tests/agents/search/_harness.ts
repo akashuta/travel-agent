@@ -149,6 +149,7 @@ export type Harness = Readonly<{
   insertSearch: ReturnType<typeof vi.fn>;
   insertSummaries: ReturnType<typeof vi.fn>;
   resolve: ReturnType<typeof vi.fn>;
+  appendAudit: ReturnType<typeof vi.fn>;
   ids: string[];
 }>;
 
@@ -182,6 +183,7 @@ export const buildHarness = (opts: {
   >((_db, rows) => rows);
   const idsQueue: string[] = [...(opts.newIds ?? Array.from({ length: 16 }, (_, i) => `id_${i + 1}`))];
   const newId = (): string => idsQueue.shift() ?? 'id_fallback';
+  const appendAudit = vi.fn();
   const deps: SearchDeps = {
     db: {} as SearchDeps['db'],
     queries: {
@@ -197,6 +199,7 @@ export const buildHarness = (opts: {
     ids: { newId },
     clock: { nowIso: () => '2026-05-14T10:00:00.000Z' },
     logger: silentLogger(),
+    appendAudit,
   };
   onTestFinished(() => {
     vi.clearAllMocks();
@@ -209,6 +212,7 @@ export const buildHarness = (opts: {
     insertSearch,
     insertSummaries,
     resolve,
+    appendAudit,
     ids: idsQueue,
   };
 };

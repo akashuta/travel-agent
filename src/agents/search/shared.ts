@@ -18,6 +18,7 @@ import { getLatestSearch, getSummariesForSearch } from '../../db/flight-search.j
 import type { DuffelOptionSummary } from '../../integrations/duffel-mapper.js';
 import type { DuffelSearchParams } from '../../integrations/duffel.js';
 import type { DuffelPort, LlmPort } from '../../integrations/ports.js';
+import type { AuditEntry } from '../../db/schema.js';
 import type { BookingStatus } from '../../services/state-machine.js';
 import type { AirportResult } from '../../services/airport-resolver.js';
 
@@ -50,6 +51,7 @@ export type SearchDeps = Readonly<{
   clock: Readonly<{ nowIso: () => string }>;
   logger: Logger;
   tripPrompt?: () => string | null;
+  appendAudit?: (entry: AuditEntry) => void;
 }>;
 
 export const requireBooking = (state: BookingState): StateBooking => {

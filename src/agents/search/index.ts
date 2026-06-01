@@ -59,6 +59,21 @@ const buildSearch =
       return { currentAgent: NODE.escalated };
     }
     const recommendation = await safeRecommendation(deps, core.summaries);
+    deps.appendAudit?.({
+      bookingId: booking.bookingId,
+      employeeId: booking.employeeId,
+      employeeName: booking.employeeId,
+      step: 'search',
+      action: 'results-found',
+      details: {
+        count: core.count,
+        options: core.summaries.map((s) => ({
+          carrier: s.carrierName ?? s.carrierIata,
+          priceUsd: s.priceAmount,
+        })),
+      },
+      actor: 'system',
+    });
     return {
       flightOptions: core.options,
       recommendation,

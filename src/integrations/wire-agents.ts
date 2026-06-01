@@ -6,7 +6,7 @@ import type { BookingStatus } from '../services/state-machine.js';
 import type { BuildAgentsDeps } from '../agents/index.js';
 import type { SearchResolver } from '../agents/search/shared.js';
 import { buildSearchAgent, runSearchCore } from '../agents/search/index.js';
-import { getBookingById, getConfig, updateBookingFields } from '../db/queries.js';
+import { appendAuditEntry, getBookingById, getConfig, updateBookingFields } from '../db/queries.js';
 import { TRIP_PROMPT_CONFIG_KEY } from '../config/constants.js';
 import {
   insertSearch,
@@ -55,6 +55,9 @@ const searchReadQueries = Object.freeze({ getLatestSearch, getSummariesForSearch
 export const assembleAgentDeps = (input: AssembleInput): BuildAgentsDeps => {
   const { db, ports, transition, resolver, ids, clock, logger, emitSheetSync } = input;
   const stateMachine = Object.freeze({ transition });
+  const appendAudit = (entry: Parameters<typeof appendAuditEntry>[1]): void => {
+    appendAuditEntry(db, entry);
+  };
 
   const searchDeps = Object.freeze({
     db,
@@ -66,6 +69,7 @@ export const assembleAgentDeps = (input: AssembleInput): BuildAgentsDeps => {
     ids,
     clock,
     logger,
+    appendAudit,
     tripPrompt: () => {
       const value = getConfig(db, TRIP_PROMPT_CONFIG_KEY);
       return typeof value === 'string' ? value : null;
@@ -117,6 +121,7 @@ export const assembleAgentDeps = (input: AssembleInput): BuildAgentsDeps => {
       search,
       stateMachine,
       emitSheetSync,
+      appendAudit,
       ids,
       clock,
       logger,

@@ -203,6 +203,18 @@ describe('search.search — sort + sanitisation + LLM tolerance', () => {
     expect(result.flightOptions?.[0]?.priceUsd).toBe(500);
   });
 
+  it('writes a "results-found" audit entry on a successful search', async () => {
+    const booking = buildBooking();
+    const h = buildHarness();
+    h.duffel.searchFlights.mockResolvedValueOnce(duffelResult([summary({ priceAmount: 420 })]));
+    const agent = buildSearchAgent(h.deps);
+
+    await agent.search(buildState(booking));
+
+    expect(h.appendAudit).toHaveBeenCalledTimes(1);
+    expect(h.appendAudit.mock.calls[0]?.[0]).toMatchObject({ step: 'search', action: 'results-found' });
+  });
+
   it('sanitiser: <script> in carrier name does not reach generateRecommendation raw', async () => {
     const booking = buildBooking();
     const h = buildHarness();

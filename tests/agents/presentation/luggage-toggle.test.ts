@@ -123,6 +123,7 @@ const buildHarness = (opts: { coreResult?: SearchCoreResult } = {}) => {
   const getLatestSearch = vi.fn(() => searchRow());
   const getSummariesForSearch = vi.fn(() => [summaryRow()]);
   const emitSheetSync = vi.fn<(bookingId: string) => Promise<void>>(async () => undefined);
+  const appendAudit = vi.fn();
   const deps: PresentationDeps = {
     db: {} as PresentationDeps['db'],
     queries: {
@@ -140,12 +141,13 @@ const buildHarness = (opts: { coreResult?: SearchCoreResult } = {}) => {
     search: { refresh: vi.fn() as never, runCore } as unknown as PresentationDeps['search'],
     stateMachine: { transition },
     emitSheetSync,
+    appendAudit,
     ids: { newId: () => 'id_1' },
     clock: { nowIso: () => '2026-05-14T10:00:00.000Z' },
     logger: silentLogger(),
   };
   onTestFinished(() => vi.clearAllMocks());
-  return { deps, slack, transition, updateBookingFields, runCore, getLatestSearch, getSummariesForSearch, emitSheetSync };
+  return { deps, slack, transition, updateBookingFields, runCore, getLatestSearch, getSummariesForSearch, emitSheetSync, appendAudit };
 };
 
 describe('applyLuggageChange — happy path', () => {
@@ -183,6 +185,26 @@ describe('applyLuggageChange — zero result', () => {
     expect(allText).toContain('No flights matched that baggage option');
     expect(h.getLatestSearch).toHaveBeenCalled();
     expect(h.emitSheetSync).toHaveBeenCalledWith('bk_1');
+  });
+});
+
+describe('applyOption — audit (confirmed)', () => {
+  it('writes an "option-chosen" audit entry when the employee picks an option', async () => {
+    const h = buildHarness();
+    const agent = buildPresentationAgent(h.deps);
+    const state = {
+      ...buildState(buildBooking()),
+      flightOptions: [buildOption({ id: 'opt_1', carrier: 'LOT', priceUsd: 500 })],
+    };
+
+    await agent.applyOption(state, 0);
+
+    expect(h.appendAudit).toHaveBeenCalledTimes(1);
+    expect(h.appendAudit.mock.calls[0]?.[0]).toMatchObject({
+      step: 'employee',
+      action: 'option-chosen',
+      details: { optionId: 'opt_1', carrier: 'LOT', priceUsd: 500 },
+    });
   });
 });
 

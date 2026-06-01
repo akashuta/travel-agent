@@ -3,7 +3,7 @@ import type {
   BookingState,
   Booking as StateBooking,
 } from '../../graph/state.js';
-import type { Booking as DbBooking, BookingPatch } from '../../db/schema.js';
+import type { Booking as DbBooking, BookingPatch, AuditEntry } from '../../db/schema.js';
 import type { SqliteDatabase } from '../../db/connection.js';
 import type {
   JobsPort,
@@ -85,6 +85,7 @@ export type PresentationDeps = Readonly<{
   search: PresentationSearch;
   stateMachine: Readonly<{ transition: PresentationTransition }>;
   emitSheetSync?: (bookingId: string) => Promise<void>;
+  appendAudit?: (entry: AuditEntry) => void;
   ids: Readonly<{ newId: () => string }>;
   clock: Readonly<{ nowIso: () => string }>;
   logger: Logger;

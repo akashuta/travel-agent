@@ -42,6 +42,20 @@ export const buildApplyOption =
       );
       return {};
     }
+    deps.appendAudit?.({
+      bookingId: b.bookingId,
+      employeeId: b.employeeId,
+      employeeName: b.employeeId,
+      step: 'employee',
+      action: 'option-chosen',
+      details: {
+        optionId: chosen.id,
+        carrier: chosen.carrier,
+        flightNumber: chosen.flightNumber ?? null,
+        priceUsd: chosen.priceUsd,
+      },
+      actor: 'employee',
+    });
     return handleOption(deps, { ...state, flightOptions: options }, b, chosen.id);
   };
 
