@@ -82,4 +82,15 @@ describe('cannot-purchase modal', () => {
       parseCannotPurchaseView({ private_metadata: 'bk_9', state: { values: {} } }),
     ).toEqual({ bookingId: 'bk_9', reason: 'coordinator could not complete purchase' });
   });
+
+  it('sanitizes the typed reason — masks long digit runs and strips html', () => {
+    const parsed = parseCannotPurchaseView({
+      private_metadata: 'bk_9',
+      state: { values: { reason: { val: { value: 'card 4111111111111111 <b>bad</b>' } } } },
+    });
+    expect(parsed.bookingId).toBe('bk_9');
+    expect(parsed.reason).not.toContain('4111111111111111');
+    expect(parsed.reason).toContain('***');
+    expect(parsed.reason).not.toContain('<b>');
+  });
 });

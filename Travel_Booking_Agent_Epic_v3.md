@@ -179,6 +179,7 @@ Self-purchased — awaiting reimbursement
 
 Awaiting purchase
   → Purchased               (coordinator marks purchased)
+  → Escalated               (coordinator cannot purchase)
 
 Declined by employee         (terminal, reactivatable via manual trigger)
 Purchased                    (terminal)

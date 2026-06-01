@@ -1,5 +1,5 @@
 import type { Booking as DbBooking } from '../db/schema.js';
-import { sanitizeText } from '../utils/sanitize.js';
+import { sanitizeText, sanitizeReason } from '../utils/sanitize.js';
 
 export const ESCALATION_EDIT_CALLBACK = 'escalation_edit_modal';
 const ACTION = 'val';
@@ -123,7 +123,10 @@ export const buildCannotPurchaseView = (bookingId: string): View => ({
 
 export type CannotPurchase = Readonly<{ bookingId: string; reason: string }>;
 
-export const parseCannotPurchaseView = (view: ViewState): CannotPurchase => ({
-  bookingId: view.private_metadata ?? '',
-  reason: text(view, 'reason') ?? DEFAULT_CANNOT_PURCHASE_REASON,
-});
+export const parseCannotPurchaseView = (view: ViewState): CannotPurchase => {
+  const typed = text(view, 'reason');
+  return {
+    bookingId: view.private_metadata ?? '',
+    reason: typed ? sanitizeReason(typed) : DEFAULT_CANNOT_PURCHASE_REASON,
+  };
+};
