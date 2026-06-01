@@ -38,6 +38,7 @@ const toOptionBlock = (
 ): FlightOptionBlock => ({
   index,
   carrier: sanitizeText(option.carrier),
+  flightNumber: option.flightNumber ? sanitizeText(option.flightNumber, 16) : null,
   airportLine: airportLine(option),
   durationLabel: `${Math.floor(option.durationMinutes / 60)}h${(option.durationMinutes % 60).toString().padStart(2, '0')}m`,
   priceLabel: formatPrice(option.priceUsd),

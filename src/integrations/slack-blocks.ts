@@ -18,6 +18,7 @@ export type ConfirmationContext = Readonly<{
 export type FlightOptionBlock = Readonly<{
   index: number;
   carrier: string;
+  flightNumber?: string | null;
   airportLine: string;
   durationLabel: string;
   priceLabel: string;
@@ -91,9 +92,10 @@ const timeRow = (opt: FlightOptionBlock): string => {
 };
 
 const optionSection = (opt: FlightOptionBlock): readonly SlackBlock[] => {
+  const fn = opt.flightNumber ? ` · ✈️ ${opt.flightNumber}` : '';
   const visa = opt.visaNote ? `\n🛂 Visa: ${opt.visaNote}` : '';
   const op = opt.operatingCarrierNote ? `\n• Operated by: ${opt.operatingCarrierNote}` : '';
-  const body = `*Option ${opt.index + 1} — ${opt.carrier}*\n✈ ${opt.airportLine}\n${timeRow(opt)}\n💵 ${opt.priceLabel} · 🧳 ${opt.baggageLabel}${visa}${op}`;
+  const body = `*Option ${opt.index + 1} — ${opt.carrier}${fn}*\n✈ ${opt.airportLine}\n${timeRow(opt)}\n💵 ${opt.priceLabel} · 🧳 ${opt.baggageLabel}${visa}${op}`;
   return [section(body)];
 };
 

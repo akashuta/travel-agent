@@ -83,6 +83,7 @@ export const summaryToFlightOption = (
 ): FlightOption => ({
   id,
   carrier: carrierLabel(summary),
+  ...(summary.flightNumber ? { flightNumber: summary.flightNumber } : {}),
   priceUsd: summary.priceAmount,
   durationMinutes: summary.durationMinutes,
   segments: summary.segments,

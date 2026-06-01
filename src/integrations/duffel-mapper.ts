@@ -6,6 +6,7 @@ export type DuffelSegmentLite = Readonly<{
   origin: { iata_code: string };
   destination: { iata_code: string };
   marketing_carrier: { iata_code: string; name?: string };
+  marketing_carrier_flight_number?: string;
   operating_carrier?: { iata_code?: string; name?: string };
 }>;
 
@@ -45,6 +46,7 @@ export type DuffelSegmentSummary = Readonly<{
 export type DuffelOptionSummary = Readonly<{
   carrierIata: string;
   carrierName: string | null;
+  flightNumber?: string;
   operatingCarriers: readonly string[];
   priceAmount: number;
   priceCurrency: string;
@@ -144,9 +146,14 @@ export const toSummary = (offer: DuffelOfferLite): DuffelOptionSummary => {
   const baggages = offer.passengers?.[0]?.baggages ?? [];
   const carryOnIncluded = baggages.some((b) => b.type === 'carry_on' && b.quantity > 0);
   const checkedBagsIncluded = baggages.some((b) => b.type === 'checked' && b.quantity > 0);
+  const firstSeg = outbound?.segments[0];
+  const flightNumber = firstSeg?.marketing_carrier_flight_number
+    ? sanitizeText(`${firstSeg.marketing_carrier.iata_code}${firstSeg.marketing_carrier_flight_number}`, 16)
+    : undefined;
   return Object.freeze({
     carrierIata: sanitizeText(offer.owner?.iata_code ?? '', 8),
     carrierName: offer.owner?.name ? sanitizeText(offer.owner.name, 64) : null,
+    ...(flightNumber ? { flightNumber } : {}),
     operatingCarriers: operatingCarriers(offer.slices),
     priceAmount: Number.parseFloat(offer.total_amount),
     priceCurrency: sanitizeText(offer.total_currency, 8),

@@ -11,6 +11,7 @@ export type FlightDates = { from: string; to?: string; return?: string };
 export type FlightOption = {
   id: string;
   carrier: string;
+  flightNumber?: string;
   priceUsd: number;
   durationMinutes: number;
   segments: number;

@@ -102,6 +102,14 @@ describe('slack blocks', () => {
       SLACK_ACTIONS.noneOfThese,
     ]);
   });
+
+  it('renders the flight number on an option when present', () => {
+    const opts = [
+      { index: 0, carrier: 'BA', flightNumber: 'BA231', airportLine: 'KBP → AYT', durationLabel: '4h', priceLabel: '$200', stopsLabel: '0', baggageLabel: 'carry-on', visaNote: null, operatingCarrierNote: null },
+    ];
+    const blocks = buildOptionsBlocks('bk_1', 'rec', opts);
+    expect(JSON.stringify(blocks)).toContain('BA231');
+  });
 });
 
 describe('slack client helpers', () => {
