@@ -107,3 +107,23 @@ export const parseEscalationEditView = (view: ViewState): EscalationEdit => {
     },
   };
 };
+
+export const CANNOT_PURCHASE_CALLBACK = 'cannot_purchase_modal';
+const DEFAULT_CANNOT_PURCHASE_REASON = 'coordinator could not complete purchase';
+
+export const buildCannotPurchaseView = (bookingId: string): View => ({
+  type: 'modal',
+  callback_id: CANNOT_PURCHASE_CALLBACK,
+  private_metadata: bookingId,
+  title: plainText('Cannot purchase'),
+  submit: plainText('Record'),
+  close: plainText('Cancel'),
+  blocks: [textInput('reason', 'Reason (optional)', '')],
+});
+
+export type CannotPurchase = Readonly<{ bookingId: string; reason: string }>;
+
+export const parseCannotPurchaseView = (view: ViewState): CannotPurchase => ({
+  bookingId: view.private_metadata ?? '',
+  reason: text(view, 'reason') ?? DEFAULT_CANNOT_PURCHASE_REASON,
+});

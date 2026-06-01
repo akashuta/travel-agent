@@ -5,6 +5,11 @@ import {
   parseEscalationEditView,
   ESCALATION_EDIT_CALLBACK,
 } from '../../src/integrations/slack-modal.js';
+import {
+  CANNOT_PURCHASE_CALLBACK,
+  buildCannotPurchaseView,
+  parseCannotPurchaseView,
+} from '../../src/integrations/slack-modal.js';
 
 const booking = {
   bookingId: 'b1',
@@ -53,5 +58,28 @@ describe('parseEscalationEditView', () => {
   it('returns empty fields when nothing is filled', () => {
     const parsed = parseEscalationEditView({ private_metadata: 'b2', state: { values: {} } } as never);
     expect(parsed).toEqual({ bookingId: 'b2', fields: {} });
+  });
+});
+
+describe('cannot-purchase modal', () => {
+  it('builds a modal carrying the bookingId in private_metadata', () => {
+    const view = buildCannotPurchaseView('bk_9') as Record<string, unknown>;
+    expect(view.callback_id).toBe(CANNOT_PURCHASE_CALLBACK);
+    expect(view.private_metadata).toBe('bk_9');
+  });
+
+  it('parses the typed reason, trimming whitespace', () => {
+    expect(
+      parseCannotPurchaseView({
+        private_metadata: 'bk_9',
+        state: { values: { reason: { val: { value: '  card declined  ' } } } },
+      }),
+    ).toEqual({ bookingId: 'bk_9', reason: 'card declined' });
+  });
+
+  it('falls back to the default reason when empty', () => {
+    expect(
+      parseCannotPurchaseView({ private_metadata: 'bk_9', state: { values: {} } }),
+    ).toEqual({ bookingId: 'bk_9', reason: 'coordinator could not complete purchase' });
   });
 });

@@ -8,6 +8,7 @@ import type { SqliteDatabase } from '../../src/db/connection.js';
 import {
   buildActionHandlers,
   buildEscalationEditSubmit,
+  buildCannotPurchaseSubmit,
   type InboundAgents,
 } from '../../src/integrations/slack-inbound.js';
 import type { SlackActionContext } from '../../src/integrations/slack-events.js';
@@ -251,7 +252,7 @@ describe('buildActionHandlers — coordinator decisions', () => {
   });
 
   it('onCannotPurchase → detectCannotPurchase(default reason) + resume + replaces the coordinator card', async () => {
-    const { booking, agents, resumeBooking, handlers } = harness('Awaiting purchase');
+    const { booking, agents, resumeBooking, openView, handlers } = harness('Awaiting purchase');
     const respond = vi.fn(async () => undefined);
     await handlers.onCannotPurchase?.({
       ...ctxFor(booking.bookingId, 'coord:cannot_purchase'),
@@ -264,6 +265,8 @@ describe('buildActionHandlers — coordinator decisions', () => {
     const sent = JSON.stringify(respond.mock.calls[0][0]);
     expect(sent).toContain('replace_original');
     expect(sent).toContain('Marked cannot-purchase');
+    expect(openView).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(openView.mock.calls[0][1])).toContain('cannot_purchase_modal');
   });
 
   it('onVisaApprove returning presentation.send → calls presentation.send, NOT plain resume', async () => {
@@ -314,6 +317,20 @@ describe('buildActionHandlers — coordinator decisions', () => {
     });
     expect(agents.compliance.applyEscalationOverride).toHaveBeenCalledTimes(1);
     expect(agents.compliance.applyEscalationOverride.mock.calls[0][1]).toMatchObject({ departureCity: 'Berlin' });
+    expect(resumeBooking).toHaveBeenCalledExactlyOnceWith(booking.bookingId);
+  });
+});
+
+describe('buildCannotPurchaseSubmit', () => {
+  it('runs detectCannotPurchase with the typed reason then resumes', async () => {
+    const { db, booking, agents, resumeBooking, slack } = harness('Awaiting purchase');
+    const submit = buildCannotPurchaseSubmit({ db, agents, resumeBooking, slack, logger });
+    await submit({
+      private_metadata: booking.bookingId,
+      state: { values: { reason: { val: { value: 'card declined' } } } },
+    });
+    expect(agents.purchase.detectCannotPurchase).toHaveBeenCalledTimes(1);
+    expect(agents.purchase.detectCannotPurchase.mock.calls[0][1]).toBe('card declined');
     expect(resumeBooking).toHaveBeenCalledExactlyOnceWith(booking.bookingId);
   });
 });

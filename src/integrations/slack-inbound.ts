@@ -10,7 +10,12 @@ import type { ResumeBooking } from '../graph/resume.js';
 import { getBookingById } from '../db/queries.js';
 import { initialBookingState } from '../graph/state.js';
 import { loadPersistedFlightOptions } from '../agents/search/shared.js';
-import { buildEscalationEditView, parseEscalationEditView } from './slack-modal.js';
+import {
+  buildEscalationEditView,
+  parseEscalationEditView,
+  buildCannotPurchaseView,
+  parseCannotPurchaseView,
+} from './slack-modal.js';
 import { buildCoordinatorPurchaseOutcomeBlocks } from '../agents/purchase/blocks.js';
 import { buildOptionPickedAckBlocks } from '../agents/presentation/blocks.js';
 import type {
@@ -227,6 +232,9 @@ export const buildActionHandlers = (deps: InboundDeps): SlackActionHandlers => {
         blocks: buildCoordinatorPurchaseOutcomeBlocks(booking, { kind: 'cannot-purchase', reason }),
       });
     }
+    if (deps.openView && ctx.triggerId) {
+      await deps.openView(ctx.triggerId, buildCannotPurchaseView(ctx.bookingId));
+    }
   };
 
   return Object.freeze({
@@ -263,5 +271,21 @@ export const buildEscalationEditSubmit =
       return;
     }
     await deps.agents.compliance.applyEscalationOverride(initialBookingState(booking), parsed.fields);
+    await deps.resumeBooking(parsed.bookingId);
+  };
+
+export const buildCannotPurchaseSubmit =
+  (deps: InboundDeps): SlackViewHandler =>
+  async (view: unknown): Promise<void> => {
+    const parsed = parseCannotPurchaseView(view as Parameters<typeof parseCannotPurchaseView>[0]);
+    const booking = getBookingById(deps.db, parsed.bookingId);
+    if (!booking) {
+      deps.logger.warn(
+        { event: 'slack.view.unknown_booking', bookingId: parsed.bookingId },
+        'cannot-purchase submit for unknown booking — ignoring',
+      );
+      return;
+    }
+    await deps.agents.purchase.detectCannotPurchase(initialBookingState(booking), parsed.reason);
     await deps.resumeBooking(parsed.bookingId);
   };
