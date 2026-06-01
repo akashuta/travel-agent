@@ -20,9 +20,10 @@ describe('buildCoordinatorActions', () => {
     expect(actionIds(block)).toEqual([SLACK_ACTIONS.visaApprove, SLACK_ACTIONS.visaDecline]);
   });
 
-  it('purchase → single mark-purchased button', () => {
+  it('purchase → mark-purchased + cannot-purchase buttons', () => {
     const block = buildCoordinatorActions('purchase', 'bk_3') as Record<string, unknown>;
-    expect(actionIds(block)).toEqual([SLACK_ACTIONS.markPurchased]);
+    expect(actionIds(block)).toEqual([SLACK_ACTIONS.markPurchased, SLACK_ACTIONS.cannotPurchase]);
+    expect(values(block)).toEqual(['bk_3', 'bk_3']);
   });
 
   it('reimbursement → single mark-reimbursed button', () => {

@@ -11,6 +11,7 @@ export const SLACK_ACTIONS = Object.freeze({
   visaDecline: 'coord:visa_decline',
   markPurchased: 'coord:mark_purchased',
   markReimbursed: 'coord:mark_reimbursed',
+  cannotPurchase: 'coord:cannot_purchase',
   escalationProceed: 'coord:escalation_proceed',
   escalationCancel: 'coord:escalation_cancel',
   escalationEdit: 'coord:escalation_edit',

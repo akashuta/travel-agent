@@ -174,6 +174,7 @@ export const buildCoordinatorActions = (
   if (kind === 'purchase') {
     return actionsRow([
       { text: '🎫 Mark purchased', actionId: SLACK_ACTIONS.markPurchased, value: bookingId, style: 'primary' },
+      { text: '⚠️ Cannot purchase', actionId: SLACK_ACTIONS.cannotPurchase, value: bookingId, style: 'danger' },
     ]);
   }
   return actionsRow([
