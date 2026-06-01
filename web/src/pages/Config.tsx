@@ -7,14 +7,19 @@ const MAX = 1000;
 const ConfigForm = ({ initial }: { initial: string }) => {
   const [prompt, setPrompt] = useState(initial);
   const [status, setStatus] = useState('');
+  const [saving, setSaving] = useState(false);
   const tooLong = prompt.length > MAX;
   const onSave = async () => {
+    if (saving) return;
+    setSaving(true);
     setStatus('');
     try {
       await api.setCoordinatorPrompt(prompt);
       setStatus('Saved');
     } catch {
       setStatus('Could not save');
+    } finally {
+      setSaving(false);
     }
   };
   return (
@@ -35,7 +40,7 @@ const ConfigForm = ({ initial }: { initial: string }) => {
       <button
         className="bg-black text-white p-2 rounded disabled:opacity-40"
         type="button"
-        disabled={tooLong}
+        disabled={tooLong || saving}
         onClick={onSave}
       >
         Save
@@ -47,5 +52,6 @@ const ConfigForm = ({ initial }: { initial: string }) => {
 export const Config = () => {
   const q = useQuery({ queryKey: ['coordinator-prompt'], queryFn: api.getCoordinatorPrompt });
   if (q.isPending) return <p className="p-8">Loading…</p>;
+  if (q.isError) return <p className="p-8 text-red-600">Could not load coordinator prompt.</p>;
   return <ConfigForm initial={q.data?.prompt ?? ''} />;
 };

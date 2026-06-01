@@ -12,7 +12,7 @@ export type ConfigRoutesDeps = Readonly<{
   sheetsClient?: SheetsClient;
 }>;
 
-const bodySchema = z.object({ prompt: z.string().max(1000) });
+const bodySchema = z.object({ prompt: z.string().trim().max(1000) });
 
 const readPrompt = (db: SqliteDatabase): string => {
   const value = getConfig(db, TRIP_PROMPT_CONFIG_KEY);

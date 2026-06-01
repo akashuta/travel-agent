@@ -5,7 +5,7 @@ import { Config } from './Config';
 import { api } from '../api';
 
 const renderConfig = () => {
-  const qc = new QueryClient();
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
       <Config />
@@ -28,5 +28,12 @@ describe('Config', () => {
     fireEvent.change(box, { target: { value: 'new' } });
     fireEvent.click(screen.getByText('Save'));
     await waitFor(() => expect(setSpy).toHaveBeenCalledWith('new'));
+  });
+
+  it('shows an error and no editor when the prompt fails to load', async () => {
+    vi.spyOn(api, 'getCoordinatorPrompt').mockRejectedValue(new Error('nope'));
+    renderConfig();
+    expect(await screen.findByText(/could not load/i)).toBeInTheDocument();
+    expect(screen.queryByText('Save')).not.toBeInTheDocument();
   });
 });
