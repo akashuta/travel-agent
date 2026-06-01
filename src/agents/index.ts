@@ -2,6 +2,7 @@ import type { Logger } from '../utils/logger.js';
 import type { BookingState } from '../graph/state.js';
 import * as employeeOutreach from './employee-outreach.js';
 import * as escalation from './escalation.js';
+import { buildEscalationAgent, type EscalationDeps } from './escalation.js';
 import * as receipt from './receipt.js';
 import * as visa from './visa.js';
 import * as plus1Handler from './plus1-handler.js';
@@ -119,6 +120,7 @@ export type BuildAgentsDeps = Readonly<{
   compliance?: ComplianceDeps;
   presentation?: PresentationDeps;
   purchase?: PurchaseDeps;
+  escalation?: EscalationDeps;
 }>;
 
 export const buildAgentNodes = (
@@ -134,10 +136,12 @@ export const buildAgentNodes = (
     reminder: bind(logger, employeeOutreach.reminder),
     escalateAfterTimeout: bind(logger, employeeOutreach.escalateAfterTimeout),
   },
-  escalation: {
-    toCoordinator: bind(logger, escalation.toCoordinator),
-    nudgeCoordinator: bind(logger, escalation.nudgeCoordinator),
-  },
+  escalation: deps?.escalation
+    ? buildEscalationAgent(deps.escalation)
+    : {
+        toCoordinator: bind(logger, escalation.toCoordinator),
+        nudgeCoordinator: bind(logger, escalation.nudgeCoordinator),
+      },
   receipt: {
     reminder: bind(logger, receipt.reminder),
     escalation: bind(logger, receipt.escalation),

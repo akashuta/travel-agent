@@ -129,5 +129,11 @@ export const assembleAgentDeps = (input: AssembleInput): BuildAgentsDeps => {
       clock,
       logger,
     },
+    escalation: {
+      slack: ports.slack,
+      db,
+      queries: { getBookingById },
+      logger,
+    },
   });
 };
