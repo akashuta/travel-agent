@@ -104,6 +104,7 @@ const buildAgents = (record: (entry: AgentCall) => void): AgentNodes => {
       handleCoordinatorPriceResponse: noopAgent,
       handleCoordinatorVisaResponse: noopAgent,
       handleCoordinatorEscalationResponse: noopAgent,
+      applyEscalationOverride: noopAgent,
       priceTimeoutTick: noopAgent,
       visaTimeoutTick: noopAgent,
     },

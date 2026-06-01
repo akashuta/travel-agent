@@ -20,6 +20,10 @@ import {
   buildPriceTimeoutTick,
   buildVisaTimeoutTick,
 } from './coordinator.js';
+import {
+  buildApplyEscalationOverride,
+  type EscalationOverride,
+} from './escalation-override.js';
 
 export type ComplianceTransition = (
   bookingId: string,
@@ -62,6 +66,10 @@ export type ComplianceAgent = Readonly<{
     state: BookingState,
     decision: CoordinatorDecision,
   ) => Promise<Partial<BookingState>>;
+  applyEscalationOverride: (
+    state: BookingState,
+    override: EscalationOverride,
+  ) => Promise<Partial<BookingState>>;
   priceTimeoutTick: (state: BookingState) => Promise<Partial<BookingState>>;
   visaTimeoutTick: (state: BookingState) => Promise<Partial<BookingState>>;
 }>;
@@ -87,6 +95,7 @@ export const buildComplianceAgent = (deps: ComplianceDeps): ComplianceAgent =>
     handleCoordinatorPriceResponse: buildHandleCoordinatorPriceResponse(deps),
     handleCoordinatorVisaResponse: buildHandleCoordinatorVisaResponse(deps),
     handleCoordinatorEscalationResponse: buildHandleCoordinatorEscalationResponse(deps),
+    applyEscalationOverride: buildApplyEscalationOverride(deps),
     priceTimeoutTick: buildPriceTimeoutTick(deps),
     visaTimeoutTick: buildVisaTimeoutTick(deps),
   });

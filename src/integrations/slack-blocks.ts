@@ -153,6 +153,7 @@ export const buildCoordinatorActions = (
   if (kind === 'escalation') {
     return actionsRow([
       { text: '▶️ Proceed', actionId: SLACK_ACTIONS.escalationProceed, value: bookingId, style: 'primary' },
+      { text: '✏️ Edit & proceed', actionId: SLACK_ACTIONS.escalationEdit, value: bookingId },
       { text: '✖️ Cancel', actionId: SLACK_ACTIONS.escalationCancel, value: bookingId, style: 'danger' },
     ]);
   }

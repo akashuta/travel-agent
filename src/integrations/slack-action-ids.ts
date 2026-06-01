@@ -13,6 +13,7 @@ export const SLACK_ACTIONS = Object.freeze({
   markReimbursed: 'coord:mark_reimbursed',
   escalationProceed: 'coord:escalation_proceed',
   escalationCancel: 'coord:escalation_cancel',
+  escalationEdit: 'coord:escalation_edit',
   bagWith: 'flight:bag_with',
   bagWithout: 'flight:bag_without',
 });

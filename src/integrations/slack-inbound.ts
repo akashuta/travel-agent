@@ -9,10 +9,12 @@ import type { ResumeBooking } from '../graph/resume.js';
 import { getBookingById } from '../db/queries.js';
 import { initialBookingState } from '../graph/state.js';
 import { loadPersistedFlightOptions } from '../agents/search/shared.js';
+import { buildEscalationEditView, parseEscalationEditView } from './slack-modal.js';
 import type {
   SlackActionContext,
   SlackActionHandler,
   SlackActionHandlers,
+  SlackViewHandler,
 } from './slack-events.js';
 
 export type InboundAgents = Readonly<{
@@ -20,7 +22,10 @@ export type InboundAgents = Readonly<{
   presentation: Pick<PresentationAgent, 'applyOption' | 'applySelfBook' | 'send' | 'applyLuggageChange'>;
   compliance: Pick<
     ComplianceAgent,
-    'handleCoordinatorPriceResponse' | 'handleCoordinatorVisaResponse' | 'handleCoordinatorEscalationResponse'
+    | 'handleCoordinatorPriceResponse'
+    | 'handleCoordinatorVisaResponse'
+    | 'handleCoordinatorEscalationResponse'
+    | 'applyEscalationOverride'
   >;
   purchase: Pick<PurchaseAgent, 'detectPurchased' | 'markReimbursed'>;
 }>;
@@ -29,6 +34,7 @@ export type InboundDeps = Readonly<{
   db: SqliteDatabase;
   agents: InboundAgents;
   resumeBooking: ResumeBooking;
+  openView?: (triggerId: string, view: unknown) => Promise<void>;
   logger: Logger;
 }>;
 
@@ -137,6 +143,17 @@ export const buildActionHandlers = (deps: InboundDeps): SlackActionHandlers => {
     coordinatorDecision(ctx, (s) => agents.compliance.handleCoordinatorEscalationResponse(s, 'approve'));
   const onEscalationCancel: SlackActionHandler = (ctx) =>
     coordinatorDecision(ctx, (s) => agents.compliance.handleCoordinatorEscalationResponse(s, 'decline'));
+  const onEscalationEdit: SlackActionHandler = async (ctx) => {
+    const booking = getBookingById(db, ctx.bookingId);
+    if (!booking || !deps.openView) {
+      logger.info(
+        { event: 'slack.inbound.escalation_edit_skip', bookingId: ctx.bookingId },
+        'escalation edit: missing booking or view opener',
+      );
+      return;
+    }
+    await deps.openView(ctx.triggerId, buildEscalationEditView(booking));
+  };
 
   return Object.freeze({
     onConfirm: (ctx) => runAndResume(ctx, (s) => agents.confirmation.applyConfirm(s)),
@@ -154,6 +171,23 @@ export const buildActionHandlers = (deps: InboundDeps): SlackActionHandlers => {
     onMarkReimbursed,
     onEscalationProceed,
     onEscalationCancel,
+    onEscalationEdit,
     onLuggageChange,
   });
 };
+
+export const buildEscalationEditSubmit =
+  (deps: InboundDeps): SlackViewHandler =>
+  async (view: unknown): Promise<void> => {
+    const parsed = parseEscalationEditView(view as Parameters<typeof parseEscalationEditView>[0]);
+    const booking = getBookingById(deps.db, parsed.bookingId);
+    if (!booking) {
+      deps.logger.warn(
+        { event: 'slack.view.unknown_booking', bookingId: parsed.bookingId },
+        'escalation edit submit for unknown booking — ignoring',
+      );
+      return;
+    }
+    await deps.agents.compliance.applyEscalationOverride(initialBookingState(booking), parsed.fields);
+    await deps.resumeBooking(parsed.bookingId);
+  };

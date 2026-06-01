@@ -6,8 +6,9 @@ import { buildAgentNodes, type AgentNodes } from './agents/index.js';
 import { buildGraph } from './graph/builder.js';
 import { buildResumeBooking } from './graph/resume.js';
 import { initialBookingState } from './graph/state.js';
-import { buildActionHandlers } from './integrations/slack-inbound.js';
-import { registerActionHandlers, wireGlobalErrorHandler, registerMessageHandler } from './integrations/slack-events.js';
+import { buildActionHandlers, buildEscalationEditSubmit } from './integrations/slack-inbound.js';
+import { registerActionHandlers, wireGlobalErrorHandler, registerMessageHandler, registerViewSubmitHandler } from './integrations/slack-events.js';
+import { ESCALATION_EDIT_CALLBACK } from './integrations/slack-modal.js';
 import { buildMessageHandler } from './integrations/slack-inbound-messages.js';
 import { buildSlackFiles } from './integrations/slack-files.js';
 import { buildServer } from './server.js';
@@ -168,7 +169,20 @@ export const boot = async (): Promise<BootHandles> => {
 
   if (slackApp) {
     const resumeBooking = buildResumeBooking({ db, graph });
-    registerActionHandlers(slackApp, buildActionHandlers({ db, agents, resumeBooking, logger }), logger);
+    const openView = async (triggerId: string, view: unknown): Promise<void> => {
+      await slackApp.client.views.open({ trigger_id: triggerId, view: view as never });
+    };
+    registerActionHandlers(
+      slackApp,
+      buildActionHandlers({ db, agents, resumeBooking, openView, logger }),
+      logger,
+    );
+    registerViewSubmitHandler(
+      slackApp,
+      ESCALATION_EDIT_CALLBACK,
+      buildEscalationEditSubmit({ db, agents, resumeBooking, logger }),
+      logger,
+    );
     wireGlobalErrorHandler(slackApp, logger);
     const slackFiles = buildSlackFiles(env.SLACK_BOT_TOKEN);
     registerMessageHandler(

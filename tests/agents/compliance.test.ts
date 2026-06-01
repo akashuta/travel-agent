@@ -584,6 +584,51 @@ describe('compliance.handleCoordinatorEscalationResponse', () => {
   });
 });
 
+describe('compliance.applyEscalationOverride', () => {
+  it('updates provided fields, merges dates, clears reason, transitions to Searching', async () => {
+    const booking = buildBooking({ status: 'Escalated', dates: { from: '2026-06-01', return: '2026-06-10' } });
+    const h = buildHarness();
+    const agent = buildComplianceAgent(h.deps);
+
+    const result = await agent.applyEscalationOverride(buildState(booking), {
+      departureCity: 'Berlin',
+      dateFrom: '2026-08-01',
+      baggageOutbound: 'checked',
+    });
+
+    expect(h.updateBookingFields).toHaveBeenCalledTimes(1);
+    const patch = h.updateBookingFields.mock.calls[0][2] as Record<string, unknown>;
+    expect(patch).toMatchObject({ departureCity: 'Berlin', baggageOutbound: 'checked', escalationReason: null });
+    expect(patch.dates).toMatchObject({ from: '2026-08-01', return: '2026-06-10' });
+    expect(h.transition).toHaveBeenCalledWith('b123', 'Escalated', 'Searching', expect.any(String));
+    expect(result.currentAgent).toBeUndefined();
+  });
+
+  it('omits the dates patch when no date is provided', async () => {
+    const booking = buildBooking({ status: 'Escalated' });
+    const h = buildHarness();
+    const agent = buildComplianceAgent(h.deps);
+
+    await agent.applyEscalationOverride(buildState(booking), { destination: 'Rome' });
+
+    const patch = h.updateBookingFields.mock.calls[0][2] as Record<string, unknown>;
+    expect(patch.dates).toBeUndefined();
+    expect(patch).toMatchObject({ destination: 'Rome', escalationReason: null });
+  });
+
+  it('no-op when not Escalated (drift)', async () => {
+    const booking = buildBooking({ status: 'Searching' });
+    const h = buildHarness();
+    const agent = buildComplianceAgent(h.deps);
+
+    const result = await agent.applyEscalationOverride(buildState(booking), { departureCity: 'X' });
+
+    expect(h.transition).not.toHaveBeenCalled();
+    expect(h.updateBookingFields).not.toHaveBeenCalled();
+    expect(result).toEqual({});
+  });
+});
+
 describe('compliance.handleCoordinatorVisaResponse', () => {
   it('approve → cancels visa job, transitions Awaiting employee', async () => {
     const booking = buildBooking({ status: 'Visa escalation' });

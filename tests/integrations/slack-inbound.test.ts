@@ -5,7 +5,11 @@ import { insertBooking } from '../../src/db/queries.js';
 import { insertSearch, insertSummaries } from '../../src/db/flight-search.js';
 import type { BookingState } from '../../src/graph/state.js';
 import type { SqliteDatabase } from '../../src/db/connection.js';
-import { buildActionHandlers, type InboundAgents } from '../../src/integrations/slack-inbound.js';
+import {
+  buildActionHandlers,
+  buildEscalationEditSubmit,
+  type InboundAgents,
+} from '../../src/integrations/slack-inbound.js';
 import type { SlackActionContext } from '../../src/integrations/slack-events.js';
 
 const logger = pino({ level: 'silent' }, { write: () => true } as unknown as NodeJS.WritableStream);
@@ -27,6 +31,7 @@ const buildAgentsFake = () =>
         async (): Promise<Partial<BookingState>> => ({ currentAgent: 'presentation.send' }),
       ),
       handleCoordinatorEscalationResponse: vi.fn(async (): Promise<Partial<BookingState>> => ({})),
+      applyEscalationOverride: vi.fn(async (): Promise<Partial<BookingState>> => ({})),
     },
     purchase: {
       detectPurchased: vi.fn(async (): Promise<Partial<BookingState>> => ({})),
@@ -82,6 +87,7 @@ const ctxFor = (bookingId: string, actionId: string): SlackActionContext => ({
   channel: 'D_emp',
   ts: '1700000000.1',
   actionId,
+  triggerId: 'T_trigger',
 });
 
 const harness = () => {
@@ -89,8 +95,9 @@ const harness = () => {
   const booking = insertBooking(db, sampleBooking({ status: 'Awaiting confirmation', ppApproved: 'yes' }));
   const agents = buildAgentsFake();
   const resumeBooking = vi.fn(async (): Promise<void> => undefined);
-  const handlers = buildActionHandlers({ db, agents, resumeBooking, logger });
-  return { db, booking, agents, resumeBooking, handlers };
+  const openView = vi.fn(async (): Promise<void> => undefined);
+  const handlers = buildActionHandlers({ db, agents, resumeBooking, openView, logger });
+  return { db, booking, agents, resumeBooking, openView, handlers };
 };
 
 describe('buildActionHandlers', () => {
@@ -208,6 +215,25 @@ describe('buildActionHandlers — coordinator decisions', () => {
     agents.compliance.handleCoordinatorEscalationResponse.mockResolvedValueOnce({ currentAgent: 'terminal' });
     await handlers.onEscalationCancel?.(ctxFor(booking.bookingId, 'coord:escalation_cancel'));
     expect(agents.compliance.handleCoordinatorEscalationResponse.mock.calls[0][1]).toBe('decline');
+    expect(resumeBooking).toHaveBeenCalledExactlyOnceWith(booking.bookingId);
+  });
+
+  it('onEscalationEdit opens the edit modal carrying the trigger id', async () => {
+    const { booking, openView, handlers } = harness();
+    await handlers.onEscalationEdit?.(ctxFor(booking.bookingId, 'coord:escalation_edit'));
+    expect(openView).toHaveBeenCalledTimes(1);
+    expect(openView.mock.calls[0][0]).toBe('T_trigger');
+  });
+
+  it('escalation edit submit applies the override then resumes', async () => {
+    const { db, booking, agents, resumeBooking } = harness();
+    const submit = buildEscalationEditSubmit({ db, agents, resumeBooking, logger });
+    await submit({
+      private_metadata: booking.bookingId,
+      state: { values: { departureCity: { val: { value: 'Berlin' } } } },
+    });
+    expect(agents.compliance.applyEscalationOverride).toHaveBeenCalledTimes(1);
+    expect(agents.compliance.applyEscalationOverride.mock.calls[0][1]).toMatchObject({ departureCity: 'Berlin' });
     expect(resumeBooking).toHaveBeenCalledExactlyOnceWith(booking.bookingId);
   });
 });

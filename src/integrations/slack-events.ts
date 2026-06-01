@@ -10,6 +10,7 @@ export type SlackActionContext = Readonly<{
   channel: string;
   ts: string;
   actionId: string;
+  triggerId: string;
 }>;
 
 export type SlackActionHandler = (ctx: SlackActionContext) => Promise<void>;
@@ -29,6 +30,7 @@ export type SlackActionHandlers = Readonly<{
   onMarkReimbursed?: SlackActionHandler;
   onEscalationProceed?: SlackActionHandler;
   onEscalationCancel?: SlackActionHandler;
+  onEscalationEdit?: SlackActionHandler;
   onLuggageChange?: (ctx: SlackActionContext & { withLuggage: boolean }) => Promise<void>;
 }>;
 
@@ -36,6 +38,7 @@ type ActionPayloadShape = {
   user?: { id?: string };
   channel?: { id?: string };
   message?: { ts?: string };
+  trigger_id?: string;
   actions?: ReadonlyArray<{ action_id?: string; value?: string }>;
 };
 
@@ -45,8 +48,9 @@ const parseActionPayload = (body: ActionPayloadShape): SlackActionContext | null
   const ts = body.message?.ts ?? '';
   const actionId = body.actions?.[0]?.action_id ?? '';
   const bookingId = body.actions?.[0]?.value ?? '';
+  const triggerId = body.trigger_id ?? '';
   if (!userId || !channel || !actionId || !bookingId) return null;
-  return { bookingId, userId, channel, ts, actionId };
+  return { bookingId, userId, channel, ts, actionId, triggerId };
 };
 
 const optionIndex = (actionId: string): number | null => {
@@ -107,6 +111,7 @@ export const registerActionHandlers = (
         [SLACK_ACTIONS.markReimbursed]: handlers.onMarkReimbursed,
         [SLACK_ACTIONS.escalationProceed]: handlers.onEscalationProceed,
         [SLACK_ACTIONS.escalationCancel]: handlers.onEscalationCancel,
+        [SLACK_ACTIONS.escalationEdit]: handlers.onEscalationEdit,
       };
       const fn = map[parsed.actionId];
       if (fn) await fn(parsed);
@@ -185,6 +190,27 @@ export const registerMessageHandler = (
       logger.error(
         { event: 'slack.message.error', err: stringify(err), userId: parsed.userId },
         'slack message handler threw',
+      );
+    }
+  });
+};
+
+export type SlackViewHandler = (view: unknown) => Promise<void>;
+
+export const registerViewSubmitHandler = (
+  app: SlackApp,
+  callbackId: string,
+  handler: SlackViewHandler,
+  logger: Logger,
+): void => {
+  app.view(callbackId, async ({ ack, view }) => {
+    await ack();
+    try {
+      await handler(view);
+    } catch (err) {
+      logger.error(
+        { event: 'slack.view.error', callbackId, err: stringify(err) },
+        'slack view submission handler threw',
       );
     }
   });

@@ -90,6 +90,7 @@ const noopCompliance: ComplianceAgent = Object.freeze({
   handleCoordinatorPriceResponse: async () => ({}),
   handleCoordinatorVisaResponse: async () => ({}),
   handleCoordinatorEscalationResponse: async () => ({}),
+  applyEscalationOverride: async () => ({}),
   priceTimeoutTick: async () => ({}),
   visaTimeoutTick: async () => ({}),
 });
