@@ -77,12 +77,12 @@ All backend functional (no classes/mutations), ≤200 lines/file, exact-pinned d
   `deps.app.client.users.list` with **recursive cursor pagination** (no `let`/`push`), filtering
   `is_bot`, `deleted`, `id === 'USLACKBOT'`, name = `profile.display_name || real_name || name`.
   On failure: `logger.warn` + return `[]` (mirrors `getUserProfile`'s try/catch fallback).
-- **`src/server/api/airports.ts`** — `registerAirportsRoutes(app, { db, guard })`:
+- **`src/server/api/airports.ts`** — `registerAirportsRoutes(app, { guard })`:
   `GET /api/airports` → `{ airports: [{ city, country, iata }] }` from `AIRPORT_CATALOGUE`
-  (pure map). Guarded.
-- **`src/server/api/slack-users.ts`** — `registerSlackUsersRoutes(app, { db, guard, slackPort? })`:
+  (pure map). Guarded. (Stateless — intentionally takes no `db`.)
+- **`src/server/api/slack-users.ts`** — `registerSlackUsersRoutes(app, { guard, slackPort? })`:
   `GET /api/slack/users` → if `slackPort` present, `{ users: await slackPort.listUsers() }` (200);
-  else **503** `{ error: 'slack not connected' }`. Guarded.
+  else **503** `{ error: 'slack not connected' }`. Guarded. (Stateless — no `db`.)
 - **Wiring** — `src/server.ts`: add `slackPort?: SlackPort` to `ServerDeps`, import `SlackPort`,
   register both modules inside the existing auth block. `src/index.ts`: build
   `const slackPort = slackApp ? buildSlackPort({ app: slackApp, logger, coordinatorChannelId: requireCoordinatorChannel(env) }) : undefined;`
@@ -175,3 +175,4 @@ string fields.
 - Optional TTL cache for `users.list` if a large workspace makes the fetch slow.
 - Optional: show employee avatars / sort by name; group cities by region.
 - Optional: a free-text fallback toggle for the employee field if non-Slack bookings are ever needed.
+- **Tech debt (pre-existing):** `src/index.ts` is over the 200-line cap (267 lines; was 263 before this feature). Extract the port-construction block in `boot()` (`buildSlackPort`/`buildJobsPort`/`buildSheetsPort` assembly) into a `src/integrations/build-runtime-ports.ts` helper to bring it back under the cap. Out of scope here (this feature only added 4 wiring lines); tracked for a focused follow-up.
