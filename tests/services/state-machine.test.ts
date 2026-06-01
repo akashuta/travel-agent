@@ -41,6 +41,7 @@ const ALLOWED_EDGES: ReadonlyArray<readonly [BookingStatus, BookingStatus]> = [
   ['Self-purchase — awaiting receipt', 'Escalated'],
   ['Self-purchased — awaiting reimbursement', 'Purchased'],
   ['Awaiting purchase', 'Purchased'],
+  ['Awaiting purchase', 'Escalated'],
   ['Escalated', 'Searching'],
   ['Escalated', 'Cancelled'],
 ];
@@ -70,6 +71,10 @@ describe('canTransition matrix', () => {
 
   it('allows Visa escalation -> Escalated for the 48h coordinator timeout (TBA-10)', () => {
     expect(canTransition('Visa escalation', 'Escalated')).toBe(true);
+  });
+
+  it('allows Awaiting purchase -> Escalated for coordinator cannot-purchase', () => {
+    expect(canTransition('Awaiting purchase', 'Escalated')).toBe(true);
   });
 });
 

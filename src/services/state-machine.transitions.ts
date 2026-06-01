@@ -87,6 +87,7 @@ export const EDGES: ReadonlyArray<readonly [BookingStatus, BookingStatus]> = [
   ['Self-purchase — awaiting receipt', 'Escalated'],
   ['Self-purchased — awaiting reimbursement', 'Purchased'],
   ['Awaiting purchase', 'Purchased'],
+  ['Awaiting purchase', 'Escalated'],
   ['Escalated', 'Searching'],
   ['Escalated', 'Cancelled'],
 ];
