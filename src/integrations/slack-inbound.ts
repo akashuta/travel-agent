@@ -12,6 +12,7 @@ import { initialBookingState } from '../graph/state.js';
 import { loadPersistedFlightOptions } from '../agents/search/shared.js';
 import { buildEscalationEditView, parseEscalationEditView } from './slack-modal.js';
 import { buildCoordinatorPurchaseOutcomeBlocks } from '../agents/purchase/blocks.js';
+import { buildOptionPickedAckBlocks } from '../agents/presentation/blocks.js';
 import type {
   SlackActionContext,
   SlackActionHandler,
@@ -108,6 +109,47 @@ export const buildActionHandlers = (deps: InboundDeps): SlackActionHandlers => {
     await afterDecision(ctx.bookingId, result);
   };
 
+  const STABLE_PICK_AGENT = 'purchase.notifyCoordinator';
+
+  const ackPick = async (
+    ctx: SlackActionContext,
+    blocks: readonly Readonly<Record<string, unknown>>[],
+  ): Promise<void> => {
+    if (ctx.respond) {
+      try {
+        await ctx.respond({ replace_original: true, blocks });
+        return;
+      } catch (err) {
+        logger.warn(
+          { event: 'slack.inbound.respond_failed', bookingId: ctx.bookingId, err: String(err) },
+          'pick ack respond failed — falling back to DM',
+        );
+      }
+    }
+    if (deps.slack) {
+      await deps.slack.sendEmployeeDm(ctx.userId, blocks, `Booking ${ctx.bookingId}: selection received`);
+    }
+  };
+
+  const runPick = async (
+    ctx: SlackActionContext & { optionIndex: number },
+  ): Promise<void> => {
+    const state = loadState(ctx.bookingId);
+    if (!state) {
+      logger.warn(
+        { event: 'slack.inbound.unknown_booking', actionId: ctx.actionId, bookingId: ctx.bookingId },
+        'pick for unknown booking — ignoring',
+      );
+      return;
+    }
+    const result = await agents.presentation.applyOption(state, ctx.optionIndex);
+    await resumeBooking(ctx.bookingId);
+    if (result.currentAgent !== STABLE_PICK_AGENT || !result.selectedOption) return;
+    const booking = getBookingById(db, ctx.bookingId);
+    if (!booking) return;
+    await ackPick(ctx, buildOptionPickedAckBlocks(booking, result.selectedOption));
+  };
+
   const onLuggageChange = async (
     ctx: SlackActionContext & { withLuggage: boolean },
   ): Promise<void> => {
@@ -182,8 +224,7 @@ export const buildActionHandlers = (deps: InboundDeps): SlackActionHandlers => {
   return Object.freeze({
     onConfirm: (ctx) => runAndResume(ctx, (s) => agents.confirmation.applyConfirm(s)),
     onNotAttending: (ctx) => runAndResume(ctx, (s) => agents.confirmation.applyDecline(s)),
-    onPickOption: ({ optionIndex, ...ctx }) =>
-      runAndResume(ctx, (s) => agents.presentation.applyOption(s, optionIndex)),
+    onPickOption: (ctx) => runPick(ctx),
     onSelfPurchase: (ctx) => runAndResume(ctx, (s) => agents.presentation.applySelfBook(s)),
     onChangeDetails: deferred('change_details'),
     onNoneOfThese: deferred('none_of_these'),

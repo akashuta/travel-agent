@@ -135,6 +135,62 @@ describe('buildActionHandlers', () => {
     expect(resumeBooking).toHaveBeenCalledExactlyOnceWith(booking.bookingId);
   });
 
+  const stablePick = (bookingId: string): Partial<BookingState> => ({
+    selectedOption: {
+      id: `summary-${bookingId}`,
+      carrier: 'Iberia',
+      priceUsd: 420,
+      durationMinutes: 240,
+      segments: 1,
+      summary: 'Iberia TLV→BCN',
+      departAt: null,
+      arriveAt: null,
+      departIata: 'TLV',
+      arriveIata: 'BCN',
+      carryOnIncluded: false,
+      checkedBagsIncluded: false,
+    },
+    currentAgent: 'purchase.notifyCoordinator',
+  });
+
+  it('onPickOption on a stable pick replaces the original message with the ack', async () => {
+    const { db, booking, agents, handlers } = harness();
+    seedSearch(db, booking.bookingId);
+    agents.presentation.applyOption.mockResolvedValueOnce(stablePick(booking.bookingId));
+    const respond = vi.fn(async () => undefined);
+    await handlers.onPickOption?.({
+      ...ctxFor(booking.bookingId, 'flight:option_1'),
+      optionIndex: 0,
+      respond,
+    });
+    expect(respond).toHaveBeenCalledTimes(1);
+    const sent = JSON.stringify(respond.mock.calls[0][0]);
+    expect(sent).toContain('replace_original');
+    expect(sent).toContain('Iberia');
+  });
+
+  it('onPickOption on a stable pick falls back to sendEmployeeDm when respond is absent', async () => {
+    const { db, booking, agents, slack, handlers } = harness();
+    seedSearch(db, booking.bookingId);
+    agents.presentation.applyOption.mockResolvedValueOnce(stablePick(booking.bookingId));
+    await handlers.onPickOption?.({ ...ctxFor(booking.bookingId, 'flight:option_1'), optionIndex: 0 });
+    expect(slack.sendEmployeeDm).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(slack.sendEmployeeDm.mock.calls[0][1])).toContain('Iberia');
+  });
+
+  it('onPickOption on a non-stable result does NOT replace and does NOT DM', async () => {
+    const { booking, agents, slack, handlers } = harness();
+    agents.presentation.applyOption.mockResolvedValueOnce({ currentAgent: 'presentation.awaitReply' });
+    const respond = vi.fn(async () => undefined);
+    await handlers.onPickOption?.({
+      ...ctxFor(booking.bookingId, 'flight:option_1'),
+      optionIndex: 0,
+      respond,
+    });
+    expect(respond).not.toHaveBeenCalled();
+    expect(slack.sendEmployeeDm).not.toHaveBeenCalled();
+  });
+
   it('onSelfPurchase applies self-book, then resumes', async () => {
     const { booking, agents, resumeBooking, handlers } = harness();
 
