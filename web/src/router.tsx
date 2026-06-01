@@ -39,6 +39,12 @@ const login = createRoute({
 const bookings = createRoute({
   getParentRoute: () => rootRoute,
   path: '/bookings',
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { status?: string; group?: string } => ({
+    status: typeof search.status === 'string' ? search.status : undefined,
+    group: typeof search.group === 'string' ? search.group : undefined,
+  }),
   component: () => (
     <Protected>
       <Bookings />
