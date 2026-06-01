@@ -26,6 +26,10 @@ import {
   createLlmFake,
   createSlackFake,
 } from '../_fakes/index.js';
+import {
+  buildOptionPickedAckBlocks,
+  buildEmployeeCancelledBlocks,
+} from '../../src/agents/presentation/blocks.js';
 
 const silentLogger = (): pino.Logger =>
   pino({ level: 'silent' }, { write: () => true } as unknown as NodeJS.WritableStream);
@@ -752,5 +756,23 @@ describe('presentation delta-on-reject', () => {
     ).rejects.toBe(boom);
     expect(h.jobs.cancelByPrefix).not.toHaveBeenCalled();
     expect(h.slack.sendCoordinatorDm).not.toHaveBeenCalled();
+  });
+});
+
+describe('feedback block builders', () => {
+  it('option-picked ack names the carrier + price and carries no buttons', () => {
+    const blocks = buildOptionPickedAckBlocks(buildBooking(), buildOption({ carrier: 'TAP', priceUsd: 500 }));
+    const txt = JSON.stringify(blocks);
+    expect(txt).toContain('TAP');
+    expect(txt).toContain('$500');
+    expect(txt).toContain('travel coordinator');
+    expect(blocks.some((bl) => (bl as { type?: string }).type === 'actions')).toBe(false);
+  });
+
+  it('cancelled notice includes the booking id and the reason', () => {
+    const blocks = buildEmployeeCancelledBlocks(buildBooking(), 'coordinator declined price');
+    const txt = JSON.stringify(blocks);
+    expect(txt).toContain('bk_1');
+    expect(txt).toContain('coordinator declined price');
   });
 });

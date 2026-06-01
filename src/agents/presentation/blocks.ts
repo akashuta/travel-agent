@@ -15,6 +15,11 @@ import { baggageLabel, timesOnly } from './flight-detail.js';
 
 const formatPrice = (usd: number): string => `$${Math.round(usd)}`;
 
+const mrkdwnSection = (text: string): SlackBlock => ({
+  type: 'section',
+  text: { type: 'mrkdwn', text },
+});
+
 const airportLine = (option: FlightOption): string => {
   const from = option.departIata ? airportLabel(option.departIata) : sanitizeText(option.summary);
   const to = option.arriveIata ? airportLabel(option.arriveIata) : '';
@@ -71,13 +76,9 @@ export const buildSendBlocks = (
 };
 
 export const buildReminderBlocks = (b: StateBooking): readonly SlackBlock[] => [
-  {
-    type: 'section',
-    text: {
-      type: 'mrkdwn',
-      text: `*Reminder:* please pick a flight option for booking \`${b.bookingId}\` (${b.destination}).`,
-    },
-  },
+  mrkdwnSection(
+    `*Reminder:* please pick a flight option for booking \`${b.bookingId}\` (${b.destination}).`,
+  ),
 ];
 
 export const buildCoordinatorTimeoutBlocks = (
@@ -176,11 +177,23 @@ export const buildOptionUnavailableBlocks = (
 ];
 
 export const buildSelfBookAckBlocks = (b: StateBooking): readonly SlackBlock[] => [
-  {
-    type: 'section',
-    text: {
-      type: 'mrkdwn',
-      text: `OK, please send the receipt when done for booking \`${b.bookingId}\`.`,
-    },
-  },
+  mrkdwnSection(`OK, please send the receipt when done for booking \`${b.bookingId}\`.`),
+];
+
+export const buildOptionPickedAckBlocks = (
+  b: StateBooking,
+  chosen: FlightOption,
+): readonly SlackBlock[] => [
+  mrkdwnSection(
+    `:white_check_mark: *Selected:* ${sanitizeText(chosen.carrier)} — ${sanitizeText(chosen.summary)} · *${formatPrice(chosen.priceUsd)}* (booking \`${b.bookingId}\`).\nSent to the travel coordinator for approval — we'll let you know once it's purchased, or if it can't be.`,
+  ),
+];
+
+export const buildEmployeeCancelledBlocks = (
+  b: StateBooking,
+  reason: string,
+): readonly SlackBlock[] => [
+  mrkdwnSection(
+    `*Booking cancelled* — \`${b.bookingId}\` (${sanitizeText(b.destination)}).\nReason: ${sanitizeText(reason)}. The travel coordinator will follow up if anything changes.`,
+  ),
 ];
