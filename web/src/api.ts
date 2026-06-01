@@ -47,4 +47,7 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify({ prompt }),
     }),
+  slackUsers: () => json<{ users: { id: string; name: string }[] }>(`/api/slack/users`),
+  airports: () =>
+    json<{ airports: { city: string; country: string; iata: string[] }[] }>(`/api/airports`),
 };

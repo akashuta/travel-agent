@@ -35,6 +35,7 @@ export type SlackPort = Readonly<{
     reason: string,
     context: string,
   ): Promise<SlackMessageRef>;
+  listUsers(): Promise<readonly { id: string; name: string }[]>;
 }>;
 
 export type DuffelPort = Readonly<{

@@ -75,6 +75,30 @@ export const buildSlackPort = (deps: SlackWireDeps): SlackPort => {
       sendBlocks(slackDeps, deps.coordinatorChannelId, blocks, fallbackText),
     sendEscalation: async (target, bookingId, reason, context) =>
       sendEscalation(slackDeps, target, bookingId, reason, context),
+    listUsers: async () => {
+      const fetchPage = async (
+        cursor?: string,
+      ): Promise<readonly { id: string; name: string }[]> => {
+        const res = await deps.app.client.users.list({ cursor, limit: 200 });
+        const page = (res.members ?? [])
+          .filter((m) => m.id && m.id !== 'USLACKBOT' && !m.is_bot && !m.deleted)
+          .map((m) => ({
+            id: m.id as string,
+            name: m.profile?.display_name || m.real_name || m.name || '',
+          }));
+        const next = res.response_metadata?.next_cursor;
+        return next && next.length > 0 ? [...page, ...(await fetchPage(next))] : page;
+      };
+      try {
+        return await fetchPage();
+      } catch (err: unknown) {
+        deps.logger.warn(
+          { event: 'slack.list-users.failed', err: err instanceof Error ? err.message : String(err) },
+          'users.list failed — returning empty list',
+        );
+        return [];
+      }
+    },
   };
   return Object.freeze(port);
 };
