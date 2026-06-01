@@ -5,6 +5,7 @@ import { Dashboard } from './pages/Dashboard';
 import { Bookings } from './pages/Bookings';
 import { BookingDetail } from './pages/BookingDetail';
 import { NewBooking } from './pages/NewBooking';
+import { Config } from './pages/Config';
 
 const rootRoute = createRootRoute({
   component: () => (
@@ -13,6 +14,7 @@ const rootRoute = createRootRoute({
         <Link to="/">Dashboard</Link>
         <Link to="/bookings">Bookings</Link>
         <Link to="/new">New</Link>
+        <Link to="/config">Config</Link>
       </nav>
       <Outlet />
     </div>
@@ -65,7 +67,17 @@ const create = createRoute({
   ),
 });
 
-const routeTree = rootRoute.addChildren([index, login, bookings, detail, create]);
+const config = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/config',
+  component: () => (
+    <Protected>
+      <Config />
+    </Protected>
+  ),
+});
+
+const routeTree = rootRoute.addChildren([index, login, bookings, detail, create, config]);
 export const router = createRouter({ routeTree });
 
 declare module '@tanstack/react-router' {

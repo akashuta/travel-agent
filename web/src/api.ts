@@ -41,4 +41,10 @@ export const api = {
     json<{ entries: { id: number; step: string; action: string; actor: string }[] }>(
       `/api/audit-log?bookingId=${bookingId}`,
     ),
+  getCoordinatorPrompt: () => json<{ prompt: string }>(`/api/config/coordinator-prompt`),
+  setCoordinatorPrompt: (prompt: string) =>
+    json<{ prompt: string }>(`/api/config/coordinator-prompt`, {
+      method: 'PUT',
+      body: JSON.stringify({ prompt }),
+    }),
 };
