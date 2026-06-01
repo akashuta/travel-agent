@@ -231,11 +231,16 @@ describe('buildActionHandlers — coordinator decisions', () => {
     expect(resumeBooking).toHaveBeenCalledExactlyOnceWith(booking.bookingId);
   });
 
-  it('onMarkPurchased → detectPurchased + resume', async () => {
-    const { booking, agents, resumeBooking, handlers } = harness();
-    await handlers.onMarkPurchased?.(ctxFor(booking.bookingId, 'coord:mark_purchased'));
+  it('onMarkPurchased → detectPurchased + resume + replaces the coordinator card', async () => {
+    const { booking, agents, resumeBooking, handlers } = harness('Awaiting purchase');
+    const respond = vi.fn(async () => undefined);
+    await handlers.onMarkPurchased?.({ ...ctxFor(booking.bookingId, 'coord:mark_purchased'), respond });
     expect(agents.purchase.detectPurchased).toHaveBeenCalledTimes(1);
     expect(resumeBooking).toHaveBeenCalledExactlyOnceWith(booking.bookingId);
+    expect(respond).toHaveBeenCalledTimes(1);
+    const sent = JSON.stringify(respond.mock.calls[0][0]);
+    expect(sent).toContain('replace_original');
+    expect(sent).toContain('Marked purchased');
   });
 
   it('onMarkReimbursed → markReimbursed + resume', async () => {

@@ -180,8 +180,16 @@ export const buildActionHandlers = (deps: InboundDeps): SlackActionHandlers => {
     coordinatorDecision(ctx, (s) => agents.compliance.handleCoordinatorVisaResponse(s, 'approve'));
   const onVisaDecline: SlackActionHandler = (ctx) =>
     coordinatorDecision(ctx, (s) => agents.compliance.handleCoordinatorVisaResponse(s, 'decline'));
-  const onMarkPurchased: SlackActionHandler = (ctx) =>
-    coordinatorDecision(ctx, (s) => agents.purchase.detectPurchased(s));
+  const onMarkPurchased: SlackActionHandler = async (ctx) => {
+    await coordinatorDecision(ctx, (s) => agents.purchase.detectPurchased(s));
+    const booking = getBookingById(db, ctx.bookingId);
+    if (booking && ctx.respond) {
+      await ctx.respond({
+        replace_original: true,
+        blocks: buildCoordinatorPurchaseOutcomeBlocks(booking, { kind: 'purchased' }),
+      });
+    }
+  };
   const onMarkReimbursed: SlackActionHandler = (ctx) =>
     coordinatorDecision(ctx, (s) => agents.purchase.markReimbursed(s));
   const onEscalationProceed: SlackActionHandler = (ctx) =>
