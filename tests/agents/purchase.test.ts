@@ -28,6 +28,10 @@ import {
   createLlmFake,
   createSlackFake,
 } from '../_fakes/index.js';
+import {
+  buildEmployeeNotPurchasedBlocks,
+  buildCoordinatorPurchaseOutcomeBlocks,
+} from '../../src/agents/purchase/blocks.js';
 
 const silentLogger = (): pino.Logger =>
   pino({ level: 'silent' }, { write: () => true } as unknown as NodeJS.WritableStream);
@@ -737,5 +741,30 @@ describe('purchase delta-on-reject', () => {
 
     expect(h.jobs.cancelByPrefix).not.toHaveBeenCalled();
     expect(h.slack.sendCoordinatorDm).not.toHaveBeenCalled();
+  });
+});
+
+describe('purchase feedback block builders', () => {
+  it('not-purchased DM includes destination + reason, no buttons', () => {
+    const blocks = buildEmployeeNotPurchasedBlocks(buildBooking(), 'coordinator could not complete purchase');
+    const txt = JSON.stringify(blocks);
+    expect(txt).toContain('Lisbon');
+    expect(txt).toContain('coordinator could not complete purchase');
+    expect(blocks.some((bl) => (bl as { type?: string }).type === 'actions')).toBe(false);
+  });
+
+  it('outcome card for purchased has no actionable buttons', () => {
+    const blocks = buildCoordinatorPurchaseOutcomeBlocks(buildBooking(), { kind: 'purchased' });
+    const txt = JSON.stringify(blocks);
+    expect(txt).toContain('Marked purchased');
+    expect(blocks.some((bl) => (bl as { type?: string }).type === 'actions')).toBe(false);
+  });
+
+  it('outcome card for cannot-purchase shows the reason', () => {
+    const blocks = buildCoordinatorPurchaseOutcomeBlocks(buildBooking(), {
+      kind: 'cannot-purchase',
+      reason: 'card declined',
+    });
+    expect(JSON.stringify(blocks)).toContain('card declined');
   });
 });

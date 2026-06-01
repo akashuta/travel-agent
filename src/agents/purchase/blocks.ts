@@ -143,3 +143,27 @@ export const buildReimbursedBlocks = (
     `:white_check_mark: *Reimbursement processed* for booking \`${b.bookingId}\`. Confirmation email on its way.`,
   ),
 ];
+
+export type PurchaseOutcome =
+  | Readonly<{ kind: 'purchased' }>
+  | Readonly<{ kind: 'cannot-purchase'; reason: string }>;
+
+export const buildEmployeeNotPurchasedBlocks = (
+  b: StateBooking,
+  reason: string,
+): readonly SlackBlock[] => [
+  section(
+    `:warning: *Your flight for ${sanitizeText(b.destination)} couldn't be purchased* (booking \`${b.bookingId}\`).\nReason: ${sanitizeText(reason)}. The travel coordinator will follow up — we may re-search options for you.`,
+  ),
+];
+
+export const buildCoordinatorPurchaseOutcomeBlocks = (
+  b: StateBooking,
+  outcome: PurchaseOutcome,
+): readonly SlackBlock[] => [
+  section(
+    outcome.kind === 'purchased'
+      ? `:white_check_mark: *Marked purchased* — booking \`${b.bookingId}\`. Employee notified.`
+      : `:warning: *Marked cannot-purchase* — booking \`${b.bookingId}\`. Reason: ${sanitizeText(outcome.reason)}. Employee notified; booking escalated.`,
+  ),
+];
