@@ -47,4 +47,22 @@ describe('buildServer with auth', () => {
     const res = await app.inject({ method: 'GET', url: '/api/config/coordinator-prompt' });
     expect(res.statusCode).toBe(401);
   });
+
+  it('guards /api/airports with 401 when no session', async () => {
+    const db = openDatabase(':memory:');
+    runMigrations(db);
+    const logger = createLogger({ NODE_ENV: 'test', LOG_LEVEL: 'error' } as never);
+    const app = buildServer({ logger, nodeEnv: 'test', version: '0', db, runBooking: async () => undefined, auth: authStub, webOrigin: 'http://localhost:5173' });
+    const res = await app.inject({ method: 'GET', url: '/api/airports' });
+    expect(res.statusCode).toBe(401);
+  });
+
+  it('guards /api/slack/users with 401 when no session', async () => {
+    const db = openDatabase(':memory:');
+    runMigrations(db);
+    const logger = createLogger({ NODE_ENV: 'test', LOG_LEVEL: 'error' } as never);
+    const app = buildServer({ logger, nodeEnv: 'test', version: '0', db, runBooking: async () => undefined, auth: authStub, webOrigin: 'http://localhost:5173' });
+    const res = await app.inject({ method: 'GET', url: '/api/slack/users' });
+    expect(res.statusCode).toBe(401);
+  });
 });

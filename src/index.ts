@@ -16,7 +16,7 @@ import { buildAuth } from './integrations/auth.js';
 import { registerWebStatic } from './server/web-static.js';
 import { buildSlackApp, noopSlackHandle, type SlackApp, type SlackHandle } from './slack/app.js';
 import { buildWiredAgents } from './integrations/wire-boot.js';
-import { buildJobsPort, buildSheetsPort } from './integrations/wire.js';
+import { buildJobsPort, buildSheetsPort, buildSlackPort } from './integrations/wire.js';
 import { sendBlocks } from './integrations/slack.js';
 import { buildSheetsApi, buildSheetsClient } from './integrations/sheets.js';
 import { stubSheetsPort } from './integrations/stub-ports.js';
@@ -146,6 +146,9 @@ export const boot = async (): Promise<BootHandles> => {
   logger.info({ event: 'llm-ready', model: llm.chatAnthropic.model }, 'llm clients constructed');
 
   const slackApp: SlackApp | null = env.SKIP_SLACK ? null : buildSlackApp(env, logger);
+  const slackPort = slackApp
+    ? buildSlackPort({ app: slackApp, logger, coordinatorChannelId: requireCoordinatorChannel(env) })
+    : undefined;
   const jobsConnection: RedisConnection | null = slackApp ? createRedisConnection(env.REDIS_URL) : null;
   const agents: AgentNodes =
     slackApp && jobsConnection
@@ -207,6 +210,7 @@ export const boot = async (): Promise<BootHandles> => {
     auth,
     webOrigin: env.WEB_ORIGIN,
     sheetsClient: sheetsClient ?? undefined,
+    slackPort,
   });
   if (env.NODE_ENV === 'production' && auth) {
     await registerWebStatic(fastify, env.WEB_DIST_PATH);
