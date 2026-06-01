@@ -41,9 +41,12 @@ describe('coordinator cards carry decision buttons', () => {
     expect(text).not.toContain('(employee `U1`)');
   });
 
-  it('purchase card has mark-purchased', () => {
+  it('purchase card has mark-purchased + cannot-purchase', () => {
     const fresh = { id: 'o1', carrier: 'LOT', priceUsd: 500, durationMinutes: 200, segments: 1, summary: 'KBP-LIS' } as unknown as FlightOption;
-    expect(actionIdsIn(buildCoordinatorPurchaseBlocks(b, fresh, LABEL, visa('full_visa')))).toEqual([SLACK_ACTIONS.markPurchased]);
+    expect(actionIdsIn(buildCoordinatorPurchaseBlocks(b, fresh, LABEL, visa('full_visa')))).toEqual([
+      SLACK_ACTIONS.markPurchased,
+      SLACK_ACTIONS.cannotPurchase,
+    ]);
   });
 
   it('purchase card shows flight times + real baggage', () => {

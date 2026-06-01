@@ -145,7 +145,10 @@ describe('visa-required e2e matrix (real agents + real visa checker, fake slack)
     expect(ports.slack.sendCoordinatorDm).toHaveBeenCalledTimes(1);
     const card = ports.slack.sendCoordinatorDm.mock.calls[0][0];
     expect(JSON.stringify(card)).toContain('cancelled');
-    expect(ports.slack.sendEmployeeDm).not.toHaveBeenCalled();
+    expect(ports.slack.sendEmployeeDm).toHaveBeenCalledTimes(1);
+    const dm = JSON.stringify(ports.slack.sendEmployeeDm.mock.calls[0][1]);
+    expect(dm).toContain('cancelled');
+    expect(dm).toContain('coordinator declined visa');
   });
 
   it('visa timeout from Visa escalation escalates and DMs the coordinator', async () => {
