@@ -4,6 +4,7 @@ import type { SqliteDatabase } from '../db/connection.js';
 import type { Booking as DbBooking } from '../db/schema.js';
 import type { SlackPort } from '../integrations/ports.js';
 import { buildEscalationBlocks } from '../integrations/slack-blocks.js';
+import { sanitizeText } from '../utils/sanitize.js';
 
 const noopDelta = (): Partial<BookingState> => ({});
 
@@ -55,10 +56,11 @@ const buildToCoordinator =
       );
       return noopDelta();
     }
-    const reason =
+    const rawReason =
       booking.escalationReason && booking.escalationReason.length > 0
         ? booking.escalationReason
         : 'requires coordinator attention';
+    const reason = sanitizeText(rawReason, 240);
     await deps.slack.sendCoordinatorDm(
       buildEscalationBlocks(id, reason, contextLine(booking)),
       `Booking ${id} escalated: ${reason}`,
