@@ -118,10 +118,10 @@ export const boot = async (): Promise<BootHandles> => {
   const saJson = env.GOOGLE_SERVICE_ACCOUNT_JSON;
   const sheetsReady = Boolean(sheetId && saJson);
   const sheetsApi = sheetsReady ? buildSheetsApi(env) : null;
-  const sheetsPort: SheetsPort =
-    sheetsApi && sheetId
-      ? buildSheetsPort(buildSheetsClient(sheetsApi, sheetId))
-      : stubSheetsPort(logger);
+  const sheetsClient = sheetsApi && sheetId ? buildSheetsClient(sheetsApi, sheetId) : null;
+  const sheetsPort: SheetsPort = sheetsClient
+    ? buildSheetsPort(sheetsClient)
+    : stubSheetsPort(logger);
   const emitSheetSync = sheetsReady ? buildSheetSync({ db, sheets: sheetsPort, logger }) : sheetSyncNoop;
   logger.info({ event: 'sheets-wired', real: sheetsReady }, 'sheets port resolved');
   if (sheetsApi && sheetId) {
@@ -206,6 +206,7 @@ export const boot = async (): Promise<BootHandles> => {
     runBooking,
     auth,
     webOrigin: env.WEB_ORIGIN,
+    sheetsClient: sheetsClient ?? undefined,
   });
   if (env.NODE_ENV === 'production' && auth) {
     await registerWebStatic(fastify, env.WEB_DIST_PATH);

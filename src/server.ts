@@ -5,10 +5,12 @@ import type { SqliteDatabase } from './db/connection.js';
 import { HEALTH_ROUTE_PATH } from './config/constants.js';
 import { registerDevBookings, type RunBooking } from './server/dev-bookings.js';
 import type { Auth } from './integrations/auth.js';
+import type { SheetsClient } from './integrations/sheets.js';
 import { requireSession } from './server/auth-guard.js';
 import { registerBookingRoutes } from './server/api/bookings.js';
 import { registerDashboardRoutes } from './server/api/dashboard.js';
 import { registerAuditRoutes } from './server/api/audit.js';
+import { registerConfigRoutes } from './server/api/config.js';
 import { mountAuthHandler } from './server/auth-mount.js';
 
 export type ServerDeps = Readonly<{
@@ -19,6 +21,7 @@ export type ServerDeps = Readonly<{
   runBooking?: RunBooking;
   auth?: Auth;
   webOrigin?: string;
+  sheetsClient?: SheetsClient;
 }>;
 
 type HealthPayload = Readonly<{ status: 'ok'; uptimeMs: number; version: string; env: string }>;
@@ -43,6 +46,7 @@ export const buildServer = (deps: ServerDeps) => {
     registerBookingRoutes(app, { db: deps.db, runBooking: deps.runBooking, guard });
     registerDashboardRoutes(app, { db: deps.db, guard });
     registerAuditRoutes(app, { db: deps.db, guard });
+    registerConfigRoutes(app, { db: deps.db, guard, sheetsClient: deps.sheetsClient });
   }
   return app;
 };
