@@ -103,6 +103,7 @@ const buildAgents = (record: (entry: AgentCall) => void): AgentNodes => {
       check: named('compliance.check'),
       handleCoordinatorPriceResponse: noopAgent,
       handleCoordinatorVisaResponse: noopAgent,
+      handleCoordinatorEscalationResponse: noopAgent,
       priceTimeoutTick: noopAgent,
       visaTimeoutTick: noopAgent,
     },

@@ -144,12 +144,18 @@ export const buildEscalationBlocks = (
   section(`*Coordinator action needed* — booking \`${bookingId}\`\n*Reason:* ${reason}\n\n${context}`),
 ];
 
-export type CoordinatorActionKind = 'price' | 'visa' | 'purchase' | 'reimbursement';
+export type CoordinatorActionKind = 'price' | 'visa' | 'purchase' | 'reimbursement' | 'escalation';
 
 export const buildCoordinatorActions = (
   kind: CoordinatorActionKind,
   bookingId: string,
 ): SlackBlock => {
+  if (kind === 'escalation') {
+    return actionsRow([
+      { text: '▶️ Proceed', actionId: SLACK_ACTIONS.escalationProceed, value: bookingId, style: 'primary' },
+      { text: '✖️ Cancel', actionId: SLACK_ACTIONS.escalationCancel, value: bookingId, style: 'danger' },
+    ]);
+  }
   if (kind === 'price') {
     return actionsRow([
       { text: '✅ Approve', actionId: SLACK_ACTIONS.priceApprove, value: bookingId, style: 'primary' },

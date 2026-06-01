@@ -111,6 +111,44 @@ export const buildHandleCoordinatorVisaResponse =
     return { currentAgent: NODE.cancelled };
   };
 
+export const buildHandleCoordinatorEscalationResponse =
+  (deps: ComplianceDeps) =>
+  async (
+    state: BookingState,
+    decision: CoordinatorDecision,
+  ): Promise<Partial<BookingState>> => {
+    const b = requireBooking(state);
+    if (b.status !== 'Escalated') {
+      deps.logger.info(
+        { event: 'compliance.escalation-response.drift', bookingId: b.bookingId, status: b.status },
+        'escalation response ignored: status drifted',
+      );
+      return {};
+    }
+    if (decision === 'approve') {
+      await deps.stateMachine.transition(
+        b.bookingId,
+        b.status,
+        'Searching',
+        'coordinator resumed escalated booking',
+      );
+      deps.queries.updateBookingFields?.(deps.db, b.bookingId, { escalationReason: null });
+      return {};
+    }
+    await deps.stateMachine.transition(
+      b.bookingId,
+      b.status,
+      'Cancelled',
+      'coordinator cancelled escalated booking',
+    );
+    const label = await fetchPersonLabel(deps.slack, b.employeeId);
+    await deps.slack.sendCoordinatorDm(
+      cancelledBlocks(b, 'coordinator cancelled escalated booking', label),
+      `Booking ${b.bookingId} cancelled`,
+    );
+    return { currentAgent: NODE.cancelled };
+  };
+
 export const buildPriceTimeoutTick =
   (deps: ComplianceDeps) =>
   async (state: BookingState): Promise<Partial<BookingState>> => {

@@ -16,6 +16,7 @@ import { buildCheck } from './check.js';
 import {
   buildHandleCoordinatorPriceResponse,
   buildHandleCoordinatorVisaResponse,
+  buildHandleCoordinatorEscalationResponse,
   buildPriceTimeoutTick,
   buildVisaTimeoutTick,
 } from './coordinator.js';
@@ -57,6 +58,10 @@ export type ComplianceAgent = Readonly<{
     state: BookingState,
     decision: CoordinatorDecision,
   ) => Promise<Partial<BookingState>>;
+  handleCoordinatorEscalationResponse: (
+    state: BookingState,
+    decision: CoordinatorDecision,
+  ) => Promise<Partial<BookingState>>;
   priceTimeoutTick: (state: BookingState) => Promise<Partial<BookingState>>;
   visaTimeoutTick: (state: BookingState) => Promise<Partial<BookingState>>;
 }>;
@@ -81,6 +86,7 @@ export const buildComplianceAgent = (deps: ComplianceDeps): ComplianceAgent =>
     check: buildCheck(deps),
     handleCoordinatorPriceResponse: buildHandleCoordinatorPriceResponse(deps),
     handleCoordinatorVisaResponse: buildHandleCoordinatorVisaResponse(deps),
+    handleCoordinatorEscalationResponse: buildHandleCoordinatorEscalationResponse(deps),
     priceTimeoutTick: buildPriceTimeoutTick(deps),
     visaTimeoutTick: buildVisaTimeoutTick(deps),
   });

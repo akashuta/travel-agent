@@ -18,7 +18,10 @@ import type {
 export type InboundAgents = Readonly<{
   confirmation: Pick<ConfirmationAgent, 'applyConfirm' | 'applyDecline'>;
   presentation: Pick<PresentationAgent, 'applyOption' | 'applySelfBook' | 'send' | 'applyLuggageChange'>;
-  compliance: Pick<ComplianceAgent, 'handleCoordinatorPriceResponse' | 'handleCoordinatorVisaResponse'>;
+  compliance: Pick<
+    ComplianceAgent,
+    'handleCoordinatorPriceResponse' | 'handleCoordinatorVisaResponse' | 'handleCoordinatorEscalationResponse'
+  >;
   purchase: Pick<PurchaseAgent, 'detectPurchased' | 'markReimbursed'>;
 }>;
 
@@ -130,6 +133,10 @@ export const buildActionHandlers = (deps: InboundDeps): SlackActionHandlers => {
     coordinatorDecision(ctx, (s) => agents.purchase.detectPurchased(s));
   const onMarkReimbursed: SlackActionHandler = (ctx) =>
     coordinatorDecision(ctx, (s) => agents.purchase.markReimbursed(s));
+  const onEscalationProceed: SlackActionHandler = (ctx) =>
+    coordinatorDecision(ctx, (s) => agents.compliance.handleCoordinatorEscalationResponse(s, 'approve'));
+  const onEscalationCancel: SlackActionHandler = (ctx) =>
+    coordinatorDecision(ctx, (s) => agents.compliance.handleCoordinatorEscalationResponse(s, 'decline'));
 
   return Object.freeze({
     onConfirm: (ctx) => runAndResume(ctx, (s) => agents.confirmation.applyConfirm(s)),
@@ -145,6 +152,8 @@ export const buildActionHandlers = (deps: InboundDeps): SlackActionHandlers => {
     onVisaDecline,
     onMarkPurchased,
     onMarkReimbursed,
+    onEscalationProceed,
+    onEscalationCancel,
     onLuggageChange,
   });
 };

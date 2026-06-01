@@ -27,6 +27,8 @@ export type SlackActionHandlers = Readonly<{
   onVisaDecline?: SlackActionHandler;
   onMarkPurchased?: SlackActionHandler;
   onMarkReimbursed?: SlackActionHandler;
+  onEscalationProceed?: SlackActionHandler;
+  onEscalationCancel?: SlackActionHandler;
   onLuggageChange?: (ctx: SlackActionContext & { withLuggage: boolean }) => Promise<void>;
 }>;
 
@@ -103,6 +105,8 @@ export const registerActionHandlers = (
         [SLACK_ACTIONS.visaDecline]: handlers.onVisaDecline,
         [SLACK_ACTIONS.markPurchased]: handlers.onMarkPurchased,
         [SLACK_ACTIONS.markReimbursed]: handlers.onMarkReimbursed,
+        [SLACK_ACTIONS.escalationProceed]: handlers.onEscalationProceed,
+        [SLACK_ACTIONS.escalationCancel]: handlers.onEscalationCancel,
       };
       const fn = map[parsed.actionId];
       if (fn) await fn(parsed);

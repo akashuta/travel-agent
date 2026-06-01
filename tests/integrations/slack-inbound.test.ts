@@ -26,6 +26,7 @@ const buildAgentsFake = () =>
       handleCoordinatorVisaResponse: vi.fn(
         async (): Promise<Partial<BookingState>> => ({ currentAgent: 'presentation.send' }),
       ),
+      handleCoordinatorEscalationResponse: vi.fn(async (): Promise<Partial<BookingState>> => ({})),
     },
     purchase: {
       detectPurchased: vi.fn(async (): Promise<Partial<BookingState>> => ({})),
@@ -192,6 +193,21 @@ describe('buildActionHandlers — coordinator decisions', () => {
     agents.compliance.handleCoordinatorVisaResponse.mockResolvedValueOnce({ currentAgent: 'terminal' });
     await handlers.onVisaDecline?.(ctxFor(booking.bookingId, 'coord:visa_decline'));
     expect(agents.compliance.handleCoordinatorVisaResponse.mock.calls[0][1]).toBe('decline');
+    expect(resumeBooking).toHaveBeenCalledExactlyOnceWith(booking.bookingId);
+  });
+
+  it('onEscalationProceed → handleCoordinatorEscalationResponse(approve) + resume', async () => {
+    const { booking, agents, resumeBooking, handlers } = harness();
+    await handlers.onEscalationProceed?.(ctxFor(booking.bookingId, 'coord:escalation_proceed'));
+    expect(agents.compliance.handleCoordinatorEscalationResponse.mock.calls[0][1]).toBe('approve');
+    expect(resumeBooking).toHaveBeenCalledExactlyOnceWith(booking.bookingId);
+  });
+
+  it('onEscalationCancel → handleCoordinatorEscalationResponse(decline) + resume', async () => {
+    const { booking, agents, resumeBooking, handlers } = harness();
+    agents.compliance.handleCoordinatorEscalationResponse.mockResolvedValueOnce({ currentAgent: 'terminal' });
+    await handlers.onEscalationCancel?.(ctxFor(booking.bookingId, 'coord:escalation_cancel'));
+    expect(agents.compliance.handleCoordinatorEscalationResponse.mock.calls[0][1]).toBe('decline');
     expect(resumeBooking).toHaveBeenCalledExactlyOnceWith(booking.bookingId);
   });
 });

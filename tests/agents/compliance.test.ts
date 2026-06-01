@@ -547,6 +547,43 @@ describe('compliance.handleCoordinatorPriceResponse', () => {
   });
 });
 
+describe('compliance.handleCoordinatorEscalationResponse', () => {
+  it('proceed → transitions Escalated to Searching and clears the reason', async () => {
+    const booking = buildBooking({ status: 'Escalated', escalationReason: 'duffel error: x' });
+    const h = buildHarness();
+    const agent = buildComplianceAgent(h.deps);
+
+    const result = await agent.handleCoordinatorEscalationResponse(buildState(booking), 'approve');
+
+    expect(h.transition).toHaveBeenCalledWith('b123', 'Escalated', 'Searching', expect.any(String));
+    expect(h.updateBookingFields).toHaveBeenCalledWith(expect.anything(), 'b123', { escalationReason: null });
+    expect(result.currentAgent).toBeUndefined();
+  });
+
+  it('cancel → transitions Cancelled and DMs the coordinator', async () => {
+    const booking = buildBooking({ status: 'Escalated' });
+    const h = buildHarness();
+    const agent = buildComplianceAgent(h.deps);
+
+    const result = await agent.handleCoordinatorEscalationResponse(buildState(booking), 'decline');
+
+    expect(h.transition).toHaveBeenCalledWith('b123', 'Escalated', 'Cancelled', expect.any(String));
+    expect(h.slack.sendCoordinatorDm).toHaveBeenCalledTimes(1);
+    expect(result.currentAgent).toBe('terminal');
+  });
+
+  it('no-op when status is not Escalated (drift)', async () => {
+    const booking = buildBooking({ status: 'Searching' });
+    const h = buildHarness();
+    const agent = buildComplianceAgent(h.deps);
+
+    const result = await agent.handleCoordinatorEscalationResponse(buildState(booking), 'approve');
+
+    expect(h.transition).not.toHaveBeenCalled();
+    expect(result).toEqual({});
+  });
+});
+
 describe('compliance.handleCoordinatorVisaResponse', () => {
   it('approve → cancels visa job, transitions Awaiting employee', async () => {
     const booking = buildBooking({ status: 'Visa escalation' });
