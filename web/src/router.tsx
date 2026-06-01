@@ -1,4 +1,4 @@
-import { createRootRoute, createRoute, createRouter, Outlet, Link } from '@tanstack/react-router';
+import { createRootRoute, createRoute, createRouter, Outlet } from '@tanstack/react-router';
 import { Protected } from './components/Protected';
 import { Login } from './pages/Login';
 import { Dashboard } from './pages/Dashboard';
@@ -6,18 +6,17 @@ import { Bookings } from './pages/Bookings';
 import { BookingDetail } from './pages/BookingDetail';
 import { NewBooking } from './pages/NewBooking';
 import { Config } from './pages/Config';
+import { Nav } from './components/Nav';
+import { ToastProvider } from './components/ui/Toast';
 
 const rootRoute = createRootRoute({
   component: () => (
-    <div>
-      <nav className="flex gap-4 p-4 border-b">
-        <Link to="/">Dashboard</Link>
-        <Link to="/bookings">Bookings</Link>
-        <Link to="/new">New</Link>
-        <Link to="/config">Config</Link>
-      </nav>
-      <Outlet />
-    </div>
+    <ToastProvider>
+      <div className="min-h-screen bg-bg text-text">
+        <Nav />
+        <Outlet />
+      </div>
+    </ToastProvider>
   ),
 });
 
