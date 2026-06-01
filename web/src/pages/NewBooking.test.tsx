@@ -6,10 +6,17 @@ vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }));
 
 import { NewBooking } from './NewBooking';
 import { api } from '../api';
+import { ToastProvider } from '../components/ui/Toast';
 
 const renderNB = () => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={qc}><NewBooking /></QueryClientProvider>);
+  return render(
+    <QueryClientProvider client={qc}>
+      <ToastProvider>
+        <NewBooking />
+      </ToastProvider>
+    </QueryClientProvider>,
+  );
 };
 
 describe('NewBooking', () => {
@@ -36,5 +43,19 @@ describe('NewBooking', () => {
     vi.spyOn(api, 'airports').mockResolvedValue({ airports: [] });
     renderNB();
     expect(await screen.findByPlaceholderText('Slack not connected')).toBeDisabled();
+  });
+
+  it('keeps submit disabled until valid and shows an inline error on submit attempt', async () => {
+    vi.spyOn(api, 'slackUsers').mockResolvedValue({ users: [{ id: 'U1', name: 'Ann' }] });
+    vi.spyOn(api, 'airports').mockResolvedValue({
+      airports: [{ city: 'London', country: 'GB', iata: ['LHR'] }],
+    });
+    const createSpy = vi.spyOn(api, 'createBooking');
+    renderNB();
+    const submit = await screen.findByRole('button', { name: 'Create' });
+    expect(submit).toBeDisabled();
+    fireEvent.submit(submit.closest('form') as HTMLFormElement);
+    expect((await screen.findAllByText('Required')).length).toBeGreaterThan(0);
+    expect(createSpy).not.toHaveBeenCalled();
   });
 });
