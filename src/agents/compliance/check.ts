@@ -9,6 +9,7 @@ import { resolveCountry } from '../../services/airport-resolver.js';
 import { buildCoordinatorActions } from '../../integrations/slack-blocks.js';
 import { QUEUE } from '../../jobs/queue-names.js';
 import { NODE, requireBooking, type ComplianceDeps } from './index.js';
+import { transitCountries } from './transit.js';
 import { toVisaCheckResult } from './visa-status.js';
 import { buildEmployeeVisaBlocks } from './employee-visa.js';
 import { buildCoordinatorVisaBlocks } from './coordinator-visa.js';
@@ -85,7 +86,8 @@ export const runVisaStep = async (
   b: StateBooking,
 ): Promise<Partial<BookingState>> => {
   const destinationCountry = resolveCountry(b.destination) ?? b.destination;
-  const outcome = await deps.sherpa.checkVisa(b.passportCountry, destinationCountry, []);
+  const transit = transitCountries(deps, b.bookingId, [b.passportCountry, destinationCountry]);
+  const outcome = await deps.sherpa.checkVisa(b.passportCountry, destinationCountry, transit);
   const visaStatus: VisaCheckResult = toVisaCheckResult(outcome);
   deps.queries.updateBookingFields?.(deps.db, b.bookingId, { visaStatus });
   if (outcome.confidence === 'unknown') {

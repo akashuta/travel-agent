@@ -15,8 +15,8 @@ const offer = {
         {
           departing_at: '2026-06-01T08:00:00Z',
           arriving_at: '2026-06-01T13:00:00Z',
-          origin: { iata_code: 'MAD' },
-          destination: { iata_code: 'TLV' },
+          origin: { iata_code: 'MAD', iata_country_code: 'ES' },
+          destination: { iata_code: 'TLV', iata_country_code: 'IL' },
           marketing_carrier: { iata_code: 'IB', name: 'Iberia' },
           marketing_carrier_flight_number: '3456',
         },
@@ -28,6 +28,10 @@ const offer = {
 describe('toSummary — flight number', () => {
   it('captures the marketing flight number from the first outbound segment', () => {
     expect(toSummary(offer as never).flightNumber).toBe('IB3456');
+  });
+
+  it('captures the arrival country per segment (for transit visa checks)', () => {
+    expect(toSummary(offer as never).outboundSegments[0]?.arriveCountry).toBe('IL');
   });
 
   it('omits flightNumber when the segment has no flight number', () => {

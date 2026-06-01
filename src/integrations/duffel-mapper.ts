@@ -3,8 +3,8 @@ import { sanitizeText } from '../utils/sanitize.js';
 export type DuffelSegmentLite = Readonly<{
   departing_at: string;
   arriving_at: string;
-  origin: { iata_code: string };
-  destination: { iata_code: string };
+  origin: { iata_code: string; iata_country_code?: string };
+  destination: { iata_code: string; iata_country_code?: string };
   marketing_carrier: { iata_code: string; name?: string };
   marketing_carrier_flight_number?: string;
   operating_carrier?: { iata_code?: string; name?: string };
@@ -39,6 +39,7 @@ export type DuffelOfferLite = Readonly<{
 export type DuffelSegmentSummary = Readonly<{
   departIata: string;
   arriveIata: string;
+  arriveCountry?: string;
   departAt: string;
   arriveAt: string;
 }>;
@@ -127,6 +128,9 @@ const operatingCarriers = (slices: ReadonlyArray<DuffelSliceLite>): readonly str
 const summariseSegment = (s: DuffelSegmentLite): DuffelSegmentSummary => ({
   departIata: sanitizeText(s.origin.iata_code, 8),
   arriveIata: sanitizeText(s.destination.iata_code, 8),
+  ...(s.destination.iata_country_code
+    ? { arriveCountry: sanitizeText(s.destination.iata_country_code, 2).toUpperCase() }
+    : {}),
   departAt: s.departing_at,
   arriveAt: s.arriving_at,
 });
