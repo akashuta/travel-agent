@@ -10,6 +10,7 @@ import {
 } from './index.js';
 import { runVisaStep } from './check.js';
 import { fetchPersonLabel } from '../../integrations/person-label.js';
+import { buildEmployeeCancelledBlocks } from '../presentation/blocks.js';
 
 const cancelledBlocks = (
   b: StateBooking,
@@ -69,6 +70,11 @@ export const buildHandleCoordinatorPriceResponse =
       cancelledBlocks(b, 'coordinator declined price', label),
       `Booking ${b.bookingId} cancelled (price)`,
     );
+    await deps.slack.sendEmployeeDm(
+      b.employeeId,
+      buildEmployeeCancelledBlocks(b, 'coordinator declined price'),
+      `Booking ${b.bookingId} cancelled`,
+    );
     return { currentAgent: NODE.cancelled };
   };
 
@@ -108,6 +114,11 @@ export const buildHandleCoordinatorVisaResponse =
       cancelledBlocks(b, 'coordinator declined visa', label),
       `Booking ${b.bookingId} cancelled (visa)`,
     );
+    await deps.slack.sendEmployeeDm(
+      b.employeeId,
+      buildEmployeeCancelledBlocks(b, 'coordinator declined visa'),
+      `Booking ${b.bookingId} cancelled`,
+    );
     return { currentAgent: NODE.cancelled };
   };
 
@@ -144,6 +155,11 @@ export const buildHandleCoordinatorEscalationResponse =
     const label = await fetchPersonLabel(deps.slack, b.employeeId);
     await deps.slack.sendCoordinatorDm(
       cancelledBlocks(b, 'coordinator cancelled escalated booking', label),
+      `Booking ${b.bookingId} cancelled`,
+    );
+    await deps.slack.sendEmployeeDm(
+      b.employeeId,
+      buildEmployeeCancelledBlocks(b, 'coordinator cancelled escalated booking'),
       `Booking ${b.bookingId} cancelled`,
     );
     return { currentAgent: NODE.cancelled };

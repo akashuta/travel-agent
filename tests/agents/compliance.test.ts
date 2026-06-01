@@ -533,6 +533,20 @@ describe('compliance.handleCoordinatorPriceResponse', () => {
     expect(result.currentAgent).toBe('terminal');
   });
 
+  it('decline also DMs the employee a cancellation notice', async () => {
+    const booking = buildBooking({ status: 'Price flag — awaiting coordinator' });
+    const h = buildHarness();
+    const agent = buildComplianceAgent(h.deps);
+
+    await agent.handleCoordinatorPriceResponse(buildState(booking), 'decline');
+
+    expect(h.slack.sendEmployeeDm).toHaveBeenCalledTimes(1);
+    const [, blocks] = h.slack.sendEmployeeDm.mock.calls[0];
+    const txt = JSON.stringify(blocks);
+    expect(txt).toContain('cancelled');
+    expect(txt).toContain('coordinator declined price');
+  });
+
   it('no-op when status drifted (Awaiting employee)', async () => {
     const booking = buildBooking({ status: 'Awaiting employee' });
     const h = buildHarness();
