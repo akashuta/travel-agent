@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { filterSummaries } from '../../../src/agents/search/filter-sort.js';
+import { filterSummaries, topThree } from '../../../src/agents/search/filter-sort.js';
 import type { DuffelSegmentSummary } from '../../../src/integrations/duffel-mapper.js';
 import { buildBooking, summary } from './_harness.js';
 
@@ -33,6 +33,23 @@ describe('filter-sort.filterSummaries — baggage', () => {
     const booking = buildBooking({ baggageOutbound: 'none', baggageReturn: 'checked' });
     const s = summary({ carryOnIncluded: true, checkedBagsIncluded: false });
     expect(filterSummaries([s], booking)).toEqual([]);
+  });
+});
+
+describe('filter-sort.topThree — sort order (price primary, duration secondary)', () => {
+  it('ranks the cheapest option first even if it has a stop', () => {
+    const cheapWith1Stop = summary({ priceAmount: 300, stops: 1, durationMinutes: 600 });
+    const midNonstop = summary({ priceAmount: 500, stops: 0, durationMinutes: 300 });
+    const pricyNonstop = summary({ priceAmount: 900, stops: 0, durationMinutes: 200 });
+    const sorted = topThree([pricyNonstop, midNonstop, cheapWith1Stop]);
+    expect(sorted.map((s) => s.priceAmount)).toEqual([300, 500, 900]);
+  });
+
+  it('breaks a price tie by shorter total duration', () => {
+    const slower = summary({ priceAmount: 400, durationMinutes: 500 });
+    const faster = summary({ priceAmount: 400, durationMinutes: 300 });
+    const sorted = topThree([slower, faster]);
+    expect(sorted.map((s) => s.durationMinutes)).toEqual([300, 500]);
   });
 });
 

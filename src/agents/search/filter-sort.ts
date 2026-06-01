@@ -80,9 +80,9 @@ export const compareSummaries = (
   a: DuffelOptionSummary,
   b: DuffelOptionSummary,
 ): number => {
-  if (a.stops !== b.stops) return a.stops - b.stops;
   if (a.priceAmount !== b.priceAmount) return a.priceAmount - b.priceAmount;
-  return a.durationMinutes - b.durationMinutes;
+  if (a.durationMinutes !== b.durationMinutes) return a.durationMinutes - b.durationMinutes;
+  return a.stops - b.stops;
 };
 
 export const topThree = (

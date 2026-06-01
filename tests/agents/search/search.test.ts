@@ -168,7 +168,7 @@ describe('search.search — escalation branches', () => {
 });
 
 describe('search.search — sort + sanitisation + LLM tolerance', () => {
-  it('non-stop preference: $600 non-stop ranks above $500 1-stop', async () => {
+  it('price-primary: $500 1-stop ranks above $600 non-stop (brief sort rule)', async () => {
     const booking = buildBooking();
     const h = buildHarness();
     const summaries = [
@@ -199,8 +199,8 @@ describe('search.search — sort + sanitisation + LLM tolerance', () => {
 
     const result = await agent.search(buildState(booking));
 
-    expect(result.flightOptions?.[0]?.carrier).toBe('Direct Air');
-    expect(result.flightOptions?.[0]?.priceUsd).toBe(600);
+    expect(result.flightOptions?.[0]?.carrier).toBe('Stop Air');
+    expect(result.flightOptions?.[0]?.priceUsd).toBe(500);
   });
 
   it('sanitiser: <script> in carrier name does not reach generateRecommendation raw', async () => {
