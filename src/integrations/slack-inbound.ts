@@ -5,11 +5,13 @@ import type { ConfirmationAgent } from '../agents/confirmation/index.js';
 import type { PresentationAgent } from '../agents/presentation/index.js';
 import type { ComplianceAgent } from '../agents/compliance/index.js';
 import type { PurchaseAgent } from '../agents/purchase/index.js';
+import type { SlackPort } from './ports.js';
 import type { ResumeBooking } from '../graph/resume.js';
 import { getBookingById } from '../db/queries.js';
 import { initialBookingState } from '../graph/state.js';
 import { loadPersistedFlightOptions } from '../agents/search/shared.js';
 import { buildEscalationEditView, parseEscalationEditView } from './slack-modal.js';
+import { buildCoordinatorPurchaseOutcomeBlocks } from '../agents/purchase/blocks.js';
 import type {
   SlackActionContext,
   SlackActionHandler,
@@ -27,7 +29,7 @@ export type InboundAgents = Readonly<{
     | 'handleCoordinatorEscalationResponse'
     | 'applyEscalationOverride'
   >;
-  purchase: Pick<PurchaseAgent, 'detectPurchased' | 'markReimbursed'>;
+  purchase: Pick<PurchaseAgent, 'detectPurchased' | 'detectCannotPurchase' | 'markReimbursed'>;
 }>;
 
 export type InboundDeps = Readonly<{
@@ -35,6 +37,7 @@ export type InboundDeps = Readonly<{
   agents: InboundAgents;
   resumeBooking: ResumeBooking;
   openView?: (triggerId: string, view: unknown) => Promise<void>;
+  slack?: Pick<SlackPort, 'sendEmployeeDm'>;
   logger: Logger;
 }>;
 
@@ -155,6 +158,27 @@ export const buildActionHandlers = (deps: InboundDeps): SlackActionHandlers => {
     await deps.openView(ctx.triggerId, buildEscalationEditView(booking));
   };
 
+  const onCannotPurchase: SlackActionHandler = async (ctx) => {
+    const state = loadState(ctx.bookingId);
+    if (!state) {
+      logger.warn(
+        { event: 'slack.inbound.unknown_booking', actionId: ctx.actionId, bookingId: ctx.bookingId },
+        'cannot-purchase for unknown booking — ignoring',
+      );
+      return;
+    }
+    const reason = 'coordinator could not complete purchase';
+    await agents.purchase.detectCannotPurchase(state, reason);
+    await resumeBooking(ctx.bookingId);
+    const booking = getBookingById(db, ctx.bookingId);
+    if (booking && ctx.respond) {
+      await ctx.respond({
+        replace_original: true,
+        blocks: buildCoordinatorPurchaseOutcomeBlocks(booking, { kind: 'cannot-purchase', reason }),
+      });
+    }
+  };
+
   return Object.freeze({
     onConfirm: (ctx) => runAndResume(ctx, (s) => agents.confirmation.applyConfirm(s)),
     onNotAttending: (ctx) => runAndResume(ctx, (s) => agents.confirmation.applyDecline(s)),
@@ -169,6 +193,7 @@ export const buildActionHandlers = (deps: InboundDeps): SlackActionHandlers => {
     onVisaDecline,
     onMarkPurchased,
     onMarkReimbursed,
+    onCannotPurchase,
     onEscalationProceed,
     onEscalationCancel,
     onEscalationEdit,

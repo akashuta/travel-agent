@@ -35,6 +35,7 @@ const buildAgentsFake = () =>
     },
     purchase: {
       detectPurchased: vi.fn(async (): Promise<Partial<BookingState>> => ({})),
+      detectCannotPurchase: vi.fn(async (): Promise<Partial<BookingState>> => ({ currentAgent: 'terminal' })),
       markReimbursed: vi.fn(async (): Promise<Partial<BookingState>> => ({})),
     },
   }) satisfies InboundAgents & Record<string, unknown>;
@@ -90,14 +91,16 @@ const ctxFor = (bookingId: string, actionId: string): SlackActionContext => ({
   triggerId: 'T_trigger',
 });
 
-const harness = () => {
+const harness = (status: string = 'Awaiting confirmation') => {
   const { db } = freshTempDb();
-  const booking = insertBooking(db, sampleBooking({ status: 'Awaiting confirmation', ppApproved: 'yes' }));
+  const booking = insertBooking(db, sampleBooking({ status: status as never, ppApproved: 'yes' }));
   const agents = buildAgentsFake();
   const resumeBooking = vi.fn(async (): Promise<void> => undefined);
   const openView = vi.fn(async (): Promise<void> => undefined);
-  const handlers = buildActionHandlers({ db, agents, resumeBooking, openView, logger });
-  return { db, booking, agents, resumeBooking, openView, handlers };
+  const sendEmployeeDm = vi.fn(async () => ({ channel: 'D', ts: '1.1' }));
+  const slack = { sendEmployeeDm };
+  const handlers = buildActionHandlers({ db, agents, resumeBooking, openView, slack, logger });
+  return { db, booking, agents, resumeBooking, openView, slack, handlers };
 };
 
 describe('buildActionHandlers', () => {
@@ -184,6 +187,22 @@ describe('buildActionHandlers — coordinator decisions', () => {
     await handlers.onMarkReimbursed?.(ctxFor(booking.bookingId, 'coord:mark_reimbursed'));
     expect(agents.purchase.markReimbursed).toHaveBeenCalledTimes(1);
     expect(resumeBooking).toHaveBeenCalledTimes(1);
+  });
+
+  it('onCannotPurchase → detectCannotPurchase(default reason) + resume + replaces the coordinator card', async () => {
+    const { booking, agents, resumeBooking, handlers } = harness('Awaiting purchase');
+    const respond = vi.fn(async () => undefined);
+    await handlers.onCannotPurchase?.({
+      ...ctxFor(booking.bookingId, 'coord:cannot_purchase'),
+      respond,
+    });
+    expect(agents.purchase.detectCannotPurchase).toHaveBeenCalledTimes(1);
+    expect(agents.purchase.detectCannotPurchase.mock.calls[0][1]).toBe('coordinator could not complete purchase');
+    expect(resumeBooking).toHaveBeenCalledExactlyOnceWith(booking.bookingId);
+    expect(respond).toHaveBeenCalledTimes(1);
+    const sent = JSON.stringify(respond.mock.calls[0][0]);
+    expect(sent).toContain('replace_original');
+    expect(sent).toContain('Marked cannot-purchase');
   });
 
   it('onVisaApprove returning presentation.send → calls presentation.send, NOT plain resume', async () => {
