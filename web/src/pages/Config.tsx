@@ -1,57 +1,63 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api';
+import { Card } from '../components/ui/Card';
+import { Button } from '../components/ui/Button';
+import { Skeleton } from '../components/ui/Skeleton';
+import { useToast } from '../components/ui/Toast';
 
 const MAX = 1000;
+const EXAMPLE = 'Prefer daytime flights, max 1 stop, economy only, no red-eyes.';
 
 const ConfigForm = ({ initial }: { initial: string }) => {
+  const toast = useToast();
   const [prompt, setPrompt] = useState(initial);
-  const [status, setStatus] = useState('');
   const [saving, setSaving] = useState(false);
   const tooLong = prompt.length > MAX;
   const onSave = async () => {
     if (saving) return;
     setSaving(true);
-    setStatus('');
     try {
       await api.setCoordinatorPrompt(prompt);
-      setStatus('Saved');
+      toast.show('Saved', 'success');
     } catch {
-      setStatus('Could not save');
+      toast.show('Could not save', 'error');
     } finally {
       setSaving(false);
     }
   };
   return (
-    <div className="p-8 max-w-2xl space-y-3">
+    <div className="max-w-2xl space-y-3 p-8">
       <h1 className="text-xl font-semibold">Coordinator prompt</h1>
-      <p className="text-sm text-gray-600">
+      <p className="text-sm text-text-muted">
         Trip rules injected into flight recommendations. Plain text, no PII.
       </p>
-      <textarea
-        className="w-full border p-2 rounded h-48 font-mono text-sm"
-        value={prompt}
-        onChange={(e) => setPrompt(e.target.value)}
-      />
-      <div className={`text-xs ${tooLong ? 'text-red-600' : 'text-gray-500'}`}>
-        {prompt.length}/{MAX}
-      </div>
-      {status && <p className="text-sm">{status}</p>}
-      <button
-        className="bg-black text-white p-2 rounded disabled:opacity-40"
-        type="button"
-        disabled={tooLong || saving}
-        onClick={onSave}
-      >
+      <Card>
+        <textarea
+          className="h-48 w-full rounded border border-border bg-surface p-2 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+          placeholder={EXAMPLE}
+          value={prompt}
+          onChange={(e) => setPrompt(e.target.value)}
+        />
+        <div className={`mt-1 text-xs ${tooLong ? 'text-danger' : 'text-text-muted'}`}>
+          {prompt.length}/{MAX}
+        </div>
+      </Card>
+      <Button type="button" disabled={tooLong} loading={saving} onClick={onSave}>
         Save
-      </button>
+      </Button>
     </div>
   );
 };
 
 export const Config = () => {
   const q = useQuery({ queryKey: ['coordinator-prompt'], queryFn: api.getCoordinatorPrompt });
-  if (q.isPending) return <p className="p-8">Loading…</p>;
-  if (q.isError) return <p className="p-8 text-red-600">Could not load coordinator prompt.</p>;
+  if (q.isPending)
+    return (
+      <div className="p-8">
+        <Skeleton className="h-48 w-full" />
+      </div>
+    );
+  if (q.isError) return <p className="p-8 text-danger">Could not load coordinator prompt.</p>;
   return <ConfigForm initial={q.data?.prompt ?? ''} />;
 };

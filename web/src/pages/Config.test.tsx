@@ -3,12 +3,15 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Config } from './Config';
 import { api } from '../api';
+import { ToastProvider } from '../components/ui/Toast';
 
 const renderConfig = () => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <Config />
+      <ToastProvider>
+        <Config />
+      </ToastProvider>
     </QueryClientProvider>,
   );
 };
@@ -28,6 +31,15 @@ describe('Config', () => {
     fireEvent.change(box, { target: { value: 'new' } });
     fireEvent.click(screen.getByText('Save'));
     await waitFor(() => expect(setSpy).toHaveBeenCalledWith('new'));
+  });
+
+  it('shows a success toast after saving', async () => {
+    vi.spyOn(api, 'getCoordinatorPrompt').mockResolvedValue({ prompt: 'old' });
+    vi.spyOn(api, 'setCoordinatorPrompt').mockResolvedValue({ prompt: 'old' });
+    renderConfig();
+    await screen.findByDisplayValue('old');
+    fireEvent.click(screen.getByText('Save'));
+    expect(await screen.findByText('Saved')).toBeInTheDocument();
   });
 
   it('shows an error and no editor when the prompt fails to load', async () => {
