@@ -262,4 +262,41 @@ describe('sheets client', () => {
     expect(cfg.budgetCapUsd).toBe(12500);
     expect(cfg.candidateDestinations).toEqual(['Antalya', 'Tbilisi', 'Larnaca']);
   });
+
+  it('writeConfig updates the existing coordinator_prompt row in column B', async () => {
+    const { api, update } = buildApi({
+      valuesByRange: {
+        'Config!A2:A': [['coordinator_prompt'], ['budget_cap_usd'], ['candidate_destinations']],
+      },
+    });
+    const client = buildSheetsClient(api, 'sheet-123');
+    await client.writeConfig('coordinator_prompt', 'No red-eyes please.');
+    expect(update).toHaveBeenCalledTimes(1);
+    const call = lastCall<UpdateParams>(update);
+    expect(call.range).toBe('Config!B2');
+    expect(call.valueInputOption).toBe('RAW');
+    expect(call.requestBody.values).toEqual([['No red-eyes please.']]);
+  });
+
+  it('writeConfig appends a new row when the key is absent', async () => {
+    const { api, append, update } = buildApi({
+      valuesByRange: { 'Config!A2:A': [['budget_cap_usd']] },
+    });
+    const client = buildSheetsClient(api, 'sheet-123');
+    await client.writeConfig('coordinator_prompt', 'Direct only.');
+    expect(update).not.toHaveBeenCalled();
+    expect(append).toHaveBeenCalledTimes(1);
+    const call = lastCall<AppendParams>(append);
+    expect(call.range).toBe('Config!A:B');
+    expect(call.requestBody.values).toEqual([['coordinator_prompt', 'Direct only.']]);
+  });
+
+  it('writeConfig matches the key case-insensitively', async () => {
+    const { api, update } = buildApi({
+      valuesByRange: { 'Config!A2:A': [['Coordinator_Prompt']] },
+    });
+    const client = buildSheetsClient(api, 'sheet-123');
+    await client.writeConfig('coordinator_prompt', 'X');
+    expect(lastCall<UpdateParams>(update).range).toBe('Config!B2');
+  });
 });

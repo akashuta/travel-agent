@@ -37,6 +37,7 @@ export type SheetsClient = Readonly<{
   findRowByBookingId: (bookingId: string) => Promise<SheetsBookingLocator | null>;
   appendRow: (fields: BookingRowInput) => Promise<void>;
   readConfig: () => Promise<TripConfig>;
+  writeConfig: (key: string, value: string) => Promise<void>;
   appendBudgetRow: (row: BudgetSummaryRow) => Promise<void>;
   readBudgetRows: () => Promise<readonly BudgetSummaryRow[]>;
 }>;
@@ -201,6 +202,35 @@ const readConfig = (deps: SheetsDeps) => async (): Promise<TripConfig> => {
   return parseConfigRows((res.data.values ?? []) as readonly (readonly string[])[]);
 };
 
+const writeConfig =
+  (deps: SheetsDeps) =>
+  async (key: string, value: string): Promise<void> => {
+    const res = await deps.api.spreadsheets.values.get({
+      spreadsheetId: deps.spreadsheetId,
+      range: `${SHEETS_TABS.config}!A2:A`,
+      majorDimension: 'ROWS',
+    });
+    const keys = (res.data.values ?? []) as readonly (readonly string[])[];
+    const target = key.trim().toLowerCase();
+    const idx = keys.findIndex(([k]) => (k ?? '').trim().toLowerCase() === target);
+    if (idx >= 0) {
+      await deps.api.spreadsheets.values.update({
+        spreadsheetId: deps.spreadsheetId,
+        range: `${SHEETS_TABS.config}!B${idx + 2}`,
+        valueInputOption: 'RAW',
+        requestBody: { values: [[guardFormula(value)]] },
+      });
+      return;
+    }
+    await deps.api.spreadsheets.values.append({
+      spreadsheetId: deps.spreadsheetId,
+      range: `${SHEETS_TABS.config}!A:B`,
+      valueInputOption: 'RAW',
+      insertDataOption: 'INSERT_ROWS',
+      requestBody: { values: [[key, guardFormula(value)]] },
+    });
+  };
+
 export const buildSheetsClient = (
   api: SheetsApi,
   spreadsheetId: string,
@@ -215,6 +245,7 @@ export const buildSheetsClient = (
     findRowByBookingId: findRowByBookingId(deps),
     appendRow: appendRow(deps),
     readConfig: readConfig(deps),
+    writeConfig: writeConfig(deps),
     appendBudgetRow: makeAppendBudgetRow(deps),
     readBudgetRows: makeReadBudgetRows(deps),
   });
