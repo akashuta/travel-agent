@@ -135,6 +135,7 @@ export const assembleAgentDeps = (input: AssembleInput): BuildAgentsDeps => {
       llm: { extractReceipt: ports.llm.extractReceipt },
       search,
       stateMachine,
+      appendAudit,
       ids,
       clock,
       logger,

@@ -108,6 +108,7 @@ const noopPresentation: PresentationAgent = Object.freeze({
 const noopPurchase: PurchaseAgent = Object.freeze({
   notifyCoordinator: async () => ({}),
   detectPurchased: async () => ({}),
+  detectCannotPurchase: async () => ({}),
   requestReceipt: async () => ({}),
   parseReceipt: async (_state: BookingState, _input: ParseReceiptInput) => ({}),
   markReimbursed: async () => ({}),

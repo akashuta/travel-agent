@@ -13,6 +13,7 @@ import {
 import { NODE } from './node-names.js';
 import {
   buildCoordinatorPurchaseBlocks,
+  buildEmployeeNotPurchasedBlocks,
   buildEmployeePriceChangedBlocks,
   buildEmployeePurchasedBlocks,
   buildOptionGoneBlocks,
@@ -188,6 +189,35 @@ export const buildDetectPurchased =
       b.employeeId,
       buildEmployeePurchasedBlocks(b, selected),
       `Booking ${b.bookingId}: flight purchased`,
+    );
+    return { currentAgent: NODE.terminal };
+  };
+
+export const buildDetectCannotPurchase =
+  (deps: PurchaseDeps) =>
+  async (state: BookingState, reason: string): Promise<Partial<BookingState>> => {
+    const b = requireBooking(state);
+    if (b.status !== 'Awaiting purchase') {
+      deps.logger.info(
+        { event: 'purchase.cannot.drift', bookingId: b.bookingId, status: b.status },
+        'cannot-purchase ignored: status drifted',
+      );
+      return {};
+    }
+    await deps.stateMachine.transition(b.bookingId, b.status, 'Escalated', reason);
+    deps.appendAudit({
+      bookingId: b.bookingId,
+      employeeId: b.employeeId,
+      employeeName: b.employeeId,
+      step: 'coordinator',
+      action: 'cannot-purchase',
+      details: { reason },
+      actor: 'coordinator',
+    });
+    await deps.slack.sendEmployeeDm(
+      b.employeeId,
+      buildEmployeeNotPurchasedBlocks(b, reason),
+      `Booking ${b.bookingId}: flight could not be purchased`,
     );
     return { currentAgent: NODE.terminal };
   };

@@ -3,7 +3,7 @@ import type {
   BookingState,
   Booking as StateBooking,
 } from '../../graph/state.js';
-import type { Booking as DbBooking } from '../../db/schema.js';
+import type { AuditEntry, Booking as DbBooking } from '../../db/schema.js';
 import type { SqliteDatabase } from '../../db/connection.js';
 import type {
   GmailPort,
@@ -21,7 +21,7 @@ import type {
   getLatestSearch as GetLatestSearchFn,
 } from '../../db/flight-search.js';
 import type { RefreshResult, SelectedRef } from '../search/refresh.js';
-import { buildDetectPurchased, buildNotifyCoordinator } from './standard.js';
+import { buildDetectCannotPurchase, buildDetectPurchased, buildNotifyCoordinator } from './standard.js';
 import {
   buildEscalateOnReceiptTimeout,
   buildMarkReimbursed,
@@ -79,6 +79,7 @@ export type PurchaseDeps = Readonly<{
   llm: Pick<LlmPort, 'extractReceipt'>;
   search: PurchaseSearch;
   stateMachine: Readonly<{ transition: PurchaseTransition }>;
+  appendAudit: (entry: AuditEntry) => void;
   ids: Readonly<{ newId: () => string }>;
   clock: Readonly<{ nowIso: () => string }>;
   logger: Logger;
@@ -87,6 +88,7 @@ export type PurchaseDeps = Readonly<{
 export type PurchaseAgent = Readonly<{
   notifyCoordinator: (state: BookingState) => Promise<Partial<BookingState>>;
   detectPurchased: (state: BookingState) => Promise<Partial<BookingState>>;
+  detectCannotPurchase: (state: BookingState, reason: string) => Promise<Partial<BookingState>>;
   requestReceipt: (state: BookingState) => Promise<Partial<BookingState>>;
   parseReceipt: (
     state: BookingState,
@@ -111,6 +113,7 @@ export const buildPurchaseAgent = (deps: PurchaseDeps): PurchaseAgent =>
   Object.freeze({
     notifyCoordinator: buildNotifyCoordinator(deps),
     detectPurchased: buildDetectPurchased(deps),
+    detectCannotPurchase: buildDetectCannotPurchase(deps),
     requestReceipt: buildRequestReceipt(deps),
     parseReceipt: buildParseReceipt(deps),
     markReimbursed: buildMarkReimbursed(deps),

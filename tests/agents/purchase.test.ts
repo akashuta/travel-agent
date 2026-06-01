@@ -134,6 +134,7 @@ type Harness = Readonly<{
   findParseAttemptByHash: ReturnType<typeof vi.fn>;
   getLatestSearch: ReturnType<typeof vi.fn>;
   getSummariesForSearch: ReturnType<typeof vi.fn>;
+  appendAudit: ReturnType<typeof vi.fn>;
 }>;
 
 const buildHarness = (opts: {
@@ -197,6 +198,7 @@ const buildHarness = (opts: {
   const getSummariesForSearch = vi.fn(() => summaryRows);
   const idsQueue: string[] = [...(opts.newIds ?? ['pa_id_1', 'pa_id_2', 'pa_id_3'])];
   const newId = (): string => idsQueue.shift() ?? 'pa_id_fallback';
+  const appendAudit = vi.fn();
   const deps: PurchaseDeps = {
     db: {} as PurchaseDeps['db'],
     queries: {
@@ -213,6 +215,7 @@ const buildHarness = (opts: {
     llm: { extractReceipt: llm.extractReceipt },
     search: { refresh },
     stateMachine: { transition },
+    appendAudit,
     ids: { newId },
     clock: { nowIso: () => '2026-05-14T10:00:00.000Z' },
     logger: silentLogger(),
@@ -233,6 +236,7 @@ const buildHarness = (opts: {
     findParseAttemptByHash,
     getLatestSearch,
     getSummariesForSearch,
+    appendAudit,
   };
 };
 
@@ -391,6 +395,51 @@ describe('purchase.detectPurchased', () => {
     expect(blocksTxt).toContain('Gmail confirmation failed');
     expect(h.slack.sendEmployeeDm).toHaveBeenCalledTimes(1);
     expect(result).toEqual({ currentAgent: 'terminal' });
+  });
+});
+
+describe('purchase.detectCannotPurchase', () => {
+  it('transitions Awaiting purchase → Escalated, writes coordinator audit, DMs the employee, terminal', async () => {
+    const h = buildHarness();
+    const agent = buildPurchaseAgent(h.deps);
+
+    const result = await agent.detectCannotPurchase(
+      buildState(buildBooking()),
+      'coordinator could not complete purchase',
+    );
+
+    expect(h.transition).toHaveBeenCalledWith(
+      'bk_1',
+      'Awaiting purchase',
+      'Escalated',
+      'coordinator could not complete purchase',
+    );
+    expect(h.appendAudit).toHaveBeenCalledTimes(1);
+    expect(h.appendAudit.mock.calls[0][0]).toMatchObject({
+      bookingId: 'bk_1',
+      step: 'coordinator',
+      action: 'cannot-purchase',
+      actor: 'coordinator',
+    });
+    expect(h.slack.sendEmployeeDm).toHaveBeenCalledTimes(1);
+    const blocksTxt = JSON.stringify(h.slack.sendEmployeeDm.mock.calls[0][1]);
+    expect(blocksTxt).toContain('coordinator could not complete purchase');
+    expect(result).toEqual({ currentAgent: 'terminal' });
+  });
+
+  it('no-op when status is not Awaiting purchase', async () => {
+    const h = buildHarness();
+    const agent = buildPurchaseAgent(h.deps);
+
+    const result = await agent.detectCannotPurchase(
+      buildState(buildBooking({ status: 'Purchased' })),
+      'late',
+    );
+
+    expect(h.transition).not.toHaveBeenCalled();
+    expect(h.appendAudit).not.toHaveBeenCalled();
+    expect(h.slack.sendEmployeeDm).not.toHaveBeenCalled();
+    expect(result).toEqual({});
   });
 });
 
