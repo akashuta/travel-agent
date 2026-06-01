@@ -78,8 +78,8 @@ const buildAgents = (record: (entry: AgentCall) => void): AgentNodes => {
     confirmation: {
       sendInitialDM: noopAgent,
       handleReply: noopAgent,
-      reminderTick: noopAgent,
-      escalateOnTimeout: noopAgent,
+      reminderTick: named('confirmation.reminderTick'),
+      escalateOnTimeout: named('confirmation.escalateOnTimeout'),
     },
     employeeOutreach: {
       initialDM: noopAgent,
@@ -109,8 +109,8 @@ const buildAgents = (record: (entry: AgentCall) => void): AgentNodes => {
     presentation: {
       send: named('presentation.send'),
       handleReply: noopAgent,
-      reminderTick: noopAgent,
-      escalateOnTimeout: noopAgent,
+      reminderTick: named('presentation.reminderTick'),
+      escalateOnTimeout: named('presentation.escalateOnTimeout'),
     },
     visa: { check: noopAgent, escalateIfRequired: noopAgent },
     purchase: {

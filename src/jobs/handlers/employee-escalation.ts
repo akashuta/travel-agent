@@ -7,6 +7,8 @@ export const makeEmployeeEscalationHandler = (deps: HandlerDeps): Processor<JobD
   return async (job: Job<JobData>): Promise<void> => {
     const result = loadAndGuard(deps, job, ['Awaiting confirmation', 'Awaiting employee']);
     if (result.kind !== 'ok') return;
-    await deps.agents.escalation.toCoordinator({ booking: result.booking } as BookingState);
+    const agent =
+      result.booking.status === 'Awaiting employee' ? deps.agents.presentation : deps.agents.confirmation;
+    await agent.escalateOnTimeout({ booking: result.booking } as BookingState);
   };
 };

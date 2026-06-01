@@ -9,7 +9,9 @@ export const makeEmployeeReminderHandler = (deps: HandlerDeps): Processor<JobDat
   return async (job: Job<JobData>): Promise<void> => {
     const result = loadAndGuard(deps, job, ['Awaiting confirmation', 'Awaiting employee']);
     if (result.kind !== 'ok') return;
-    await deps.agents.employeeOutreach.reminder({ booking: result.booking } as BookingState);
+    const agent =
+      result.booking.status === 'Awaiting employee' ? deps.agents.presentation : deps.agents.confirmation;
+    await agent.reminderTick({ booking: result.booking } as BookingState);
     await enqueue(
       deps.queues[QUEUE.employeeEscalation],
       QUEUE.employeeEscalation,
