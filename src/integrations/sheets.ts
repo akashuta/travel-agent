@@ -227,7 +227,7 @@ const writeConfig =
       range: `${SHEETS_TABS.config}!A:B`,
       valueInputOption: 'RAW',
       insertDataOption: 'INSERT_ROWS',
-      requestBody: { values: [[key, guardFormula(value)]] },
+      requestBody: { values: [[guardFormula(key), guardFormula(value)]] },
     });
   };
 

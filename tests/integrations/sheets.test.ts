@@ -299,4 +299,13 @@ describe('sheets client', () => {
     await client.writeConfig('coordinator_prompt', 'X');
     expect(lastCall<UpdateParams>(update).range).toBe('Config!B2');
   });
+
+  it('writeConfig escapes leading formula characters in both key and value', async () => {
+    const { api, append } = buildApi({ valuesByRange: { 'Config!A2:A': [['budget_cap_usd']] } });
+    const client = buildSheetsClient(api, 'sheet-123');
+    await client.writeConfig('=evil_key', '=HYPERLINK("evil","x")');
+    const row = (lastCall<AppendParams>(append).requestBody.values as readonly (readonly string[])[])[0]!;
+    expect(row[0]).toBe("'=evil_key");
+    expect(row[1]).toBe("'=HYPERLINK(\"evil\",\"x\")");
+  });
 });
